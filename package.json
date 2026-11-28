@@ -7,6 +7,7 @@
     "pipeline"
   ],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "dev": "npm run dev -w web --",
     "build": "npm run build -w web",
     "test": "npm test --workspaces && node --test \"regions/**/*.test.mjs\"",

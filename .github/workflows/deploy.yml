@@ -51,6 +51,7 @@ jobs:
             | sudo tar -xz -C /usr/local/bin pmtiles
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - name: Basemap cache key (refreshes monthly)
         id: month

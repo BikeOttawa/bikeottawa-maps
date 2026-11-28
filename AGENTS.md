@@ -4,7 +4,7 @@ What the code does not tell you. See README.md for what the project is, and docs
 
 ## Before committing
 
-- `npm run lint`, `npm run typecheck` and `npm test` must pass. Biome formats: `npx biome check --write`.
+- `npm run lint`, `npm run typecheck` and `npm test` must pass. A pre-commit hook runs them (`.githooks/`, turned on by `npm install`); never skip it with `--no-verify`. Biome formats: `npx biome check --write`.
 - Commit to `main`. Push only when asked: every push deploys the live site.
 - Keep comments, docs and commit messages short and plain.
 
