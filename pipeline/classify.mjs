@@ -282,6 +282,7 @@ const PLACE_TAGS = [
   'maxwidth:physical',
   // Photos of the place: a Mapillary or Fotoshi image id, or a link to one.
   'mapillary',
+  'fotoshi',
   'image:fotoshi',
   'image',
   'wikimedia_commons',

@@ -1,15 +1,20 @@
 /**
  * Photos of places, from what a mapper linked in OSM: `mapillary=<image id>`
- * or `image:fotoshi=<photo id>` (often several, separated by ;),
+ * or `fotoshi` / `image:fotoshi=<photo id>` (often several, separated by ;),
  * `image=<url>` or `wikimedia_commons=<page>`.
  */
 
-/** The Fotoshi photo ids in a place's `image:fotoshi` tag. */
+/** The Fotoshi photo ids in one tag's value. */
 export function fotoshiIds(value: unknown): string[] {
   return String(value ?? '')
     .split(';')
     .map((id) => id.trim())
     .filter((id) => /^[A-Za-z0-9_-]{16,40}$/.test(id))
+}
+
+/** The Fotoshi photo ids a place names, in `fotoshi` then `image:fotoshi`, each once. */
+export function taggedFotoshiIds(props: Record<string, unknown>): string[] {
+  return [...new Set([...fotoshiIds(props.fotoshi), ...fotoshiIds(props['image:fotoshi'])])]
 }
 
 /**

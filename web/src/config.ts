@@ -13,7 +13,7 @@ export const MAPILLARY_TOKEN: string | null = import.meta.env.VITE_MAPILLARY_TOK
 /**
  * Fotoshi browser key, approved by Fotoshi for this site's address, to show
  * the Fotoshi photos of what a card is about. Without one, cards show only
- * those a place's `image:fotoshi` tag names.
+ * those a place's `fotoshi` or `image:fotoshi` tag names.
  */
 export const FOTOSHI_KEY: string | null = import.meta.env.VITE_FOTOSHI_KEY || null
 

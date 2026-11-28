@@ -15,6 +15,7 @@ import {
   mapillaryId,
   type NearbyImage,
   type Photo,
+  taggedFotoshiIds,
 } from '../photos'
 
 /** "Jun 2019": when a photo was taken. */
@@ -251,7 +252,7 @@ export function CardPhoto({ at, props }: { at: readonly [number, number]; props?
   const tagged = props && MAPILLARY_TOKEN ? mapillaryId(props.mapillary) : null
   const direct = props ? directImage(props.image) : null
   // Joined, so the effect below sees a change only when the ids change.
-  const fotoshi = props ? fotoshiIds(props['image:fotoshi']).join(';') : ''
+  const fotoshi = props ? taggedFotoshiIds(props).join(';') : ''
   const osmId = props ? fotoshiOsmId(props.osm) : null
   const [items, setItems] = useState<Extra[]>(NO_PHOTOS)
   const [state, setState] = useState<'loading' | 'shown' | 'none'>('loading')

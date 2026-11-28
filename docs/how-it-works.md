@@ -86,5 +86,5 @@ Collisions, Thefts and Projects come from the city's own data, not OSM. So do th
 Requested only when a card opens.
 
 - **Mapillary**: the place's own `mapillary` photo, then the nearest photo of each capture run. Needs `VITE_MAPILLARY_TOKEN`; without it, cards link to the photos.
-- **Fotoshi**: photos named in `image:fotoshi` (no key). With `VITE_FOTOSHI_KEY`, also a search: a place's by its OSM object, anything else's within 30 m.
+- **Fotoshi**: photos named in `fotoshi` or `image:fotoshi` (no key). With `VITE_FOTOSHI_KEY`, also a search: a place's by its OSM object, anything else's within 30 m.
 - **`image` tag**, when it is a picture.

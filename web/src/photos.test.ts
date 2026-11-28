@@ -12,6 +12,7 @@ import {
   nearbyImages,
   parseFotoshiPhotos,
   streetViewUrl,
+  taggedFotoshiIds,
 } from './photos'
 
 describe('mapillaryId', () => {
@@ -43,6 +44,14 @@ describe('fotoshiIds', () => {
     expect(fotoshiIds(undefined)).toEqual([])
     expect(fotoshiIds('yes')).toEqual([])
     expect(fotoshiIds('https://fto.sh/i/E7Xxf8qX')).toEqual([])
+  })
+  it('reads fotoshi and image:fotoshi, each photo once', () => {
+    const props = {
+      fotoshi: 'XREh69r4XvdV3QA7T6GqNUbE',
+      'image:fotoshi': 'Jf8bfHzP0OmzWMEkzN3TWUB4;XREh69r4XvdV3QA7T6GqNUbE',
+    }
+    expect(taggedFotoshiIds(props)).toEqual(['XREh69r4XvdV3QA7T6GqNUbE', 'Jf8bfHzP0OmzWMEkzN3TWUB4'])
+    expect(taggedFotoshiIds({})).toEqual([])
   })
   it('shows the photo from the CDN and links to its page', () => {
     expect(fotoshiPhoto('Jf8bfHzP0OmzWMEkzN3TWUB4')).toEqual({
