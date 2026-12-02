@@ -122,7 +122,7 @@ export function ReachResult({
       ) : (
         !picked && <p className="footnote">{t('reach.placesHint')}</p>
       )}
-      <p className="footnote">{t(view === 'area' ? 'reachAboutArea' : 'reachAbout')}</p>
+      {view === 'streets' && <p className="footnote">{t('reachAbout')}</p>}
     </section>
   )
 }
