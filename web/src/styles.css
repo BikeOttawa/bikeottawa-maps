@@ -1744,6 +1744,10 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.reach-places .footnote {
+  margin-top: 8px;
+}
+
 /* A street-level photo of a place, above its details. */
 .place-photo {
   margin: 0;

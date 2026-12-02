@@ -117,6 +117,7 @@ export function ReachResult({
               </li>
             ))}
           </ul>
+          <p className="footnote">{t('reach.addHint')}</p>
         </div>
       ) : (
         !picked && <p className="footnote">{t('reach.placesHint')}</p>
