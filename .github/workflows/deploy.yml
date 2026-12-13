@@ -53,6 +53,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Keyed on the parts of region.json each cache is built from, not the whole file.
+      - name: Cache keys
+        id: keys
+        run: pipeline/cache-keys.sh >> "$GITHUB_OUTPUT"
       - name: Basemap cache key (refreshes monthly)
         id: month
         run: echo "value=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
@@ -62,7 +66,7 @@ jobs:
           path: |
             web/public/tiles/basemap.pmtiles
             web/public/basemap-assets
-          key: basemap-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'pipeline/build-basemap.sh') }}-${{ steps.month.outputs.value }}
+          key: basemap-${{ steps.keys.outputs.basemap }}-${{ steps.month.outputs.value }}
       - if: steps.basemap.outputs.cache-hit != 'true'
         run: npm run basemap
       # The region's OSM data carries over from run to run and is only topped up
@@ -72,8 +76,11 @@ jobs:
           path: |
             .cache/osm/${{ env.MAP_REGION }}.osm.pbf
             .cache/osm/*.poly
-          key: osm-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'pipeline/update-osm.sh') }}-${{ github.run_id }}
-          restore-keys: osm-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'pipeline/update-osm.sh') }}-
+          key: osm-${{ steps.keys.outputs.osm }}-${{ github.run_id }}
+          # Once: the OSM data saved under the key from before cache-keys.sh, same area.
+          restore-keys: |
+            osm-${{ steps.keys.outputs.osm }}-
+            osm-43308a9e147835eaba7e1a458ce763b884ed8c9479518025e911a3cf818e0ce6-
       - run: npm run tiles
       # GitHub Pages: main only, served under /<repo>/. The route planner shows
       # there once the ROUTER_URL repository variable points at a running router.
@@ -139,6 +146,9 @@ jobs:
           printf '#!/bin/sh\nexec %s "$@"\n' "$RUNNER_TEMP/tools/bin/osmium" | sudo tee /usr/local/bin/osmium >/dev/null
           sudo chmod +x /usr/local/bin/osmium
           pipx install osmium # pyosmium-up-to-date
+      - name: Cache keys
+        id: keys
+        run: pipeline/cache-keys.sh >> "$GITHUB_OUTPUT"
       # The OSM data the site job saved last time, brought up to date here; only
       # the site job saves it, so the two jobs do not race to write the cache.
       - uses: actions/cache/restore@v6
@@ -146,13 +156,16 @@ jobs:
           path: |
             .cache/osm/${{ env.MAP_REGION }}.osm.pbf
             .cache/osm/*.poly
-          key: osm-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'pipeline/update-osm.sh') }}-${{ github.run_id }}
-          restore-keys: osm-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'pipeline/update-osm.sh') }}-
+          key: osm-${{ steps.keys.outputs.osm }}-${{ github.run_id }}
+          # Once: the OSM data saved under the key from before cache-keys.sh, same area.
+          restore-keys: |
+            osm-${{ steps.keys.outputs.osm }}-
+            osm-43308a9e147835eaba7e1a458ce763b884ed8c9479518025e911a3cf818e0ce6-
       - run: pipeline/update-osm.sh
       - uses: actions/cache@v6
         with:
           path: routing/data/elevation
-          key: elevation-${{ hashFiles(format('regions/{0}/region.json', env.MAP_REGION), 'routing/prepare-data.sh') }}
+          key: elevation-${{ steps.keys.outputs.elevation }}
       - run: routing/prepare-data.sh
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
