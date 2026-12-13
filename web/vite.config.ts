@@ -72,8 +72,9 @@ export default defineConfig({
     // files so it opens at once (and offline). Map tiles, routing and search
     // always go to the network.
     VitePWA({
-      // A new version waits until the app is closed, rather than reloading it mid-use.
-      registerType: 'prompt',
+      // A new version takes over as soon as it is installed: a page not yet used reloads to it,
+      // one in use gets it on its next load (src/main.tsx).
+      registerType: 'autoUpdate',
       injectRegister: 'script-defer',
       // The icons already match the pre-store patterns below; listing them twice is a Workbox error risk.
       includeManifestIcons: false,
@@ -92,6 +93,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Set here: the plugin sets them for autoUpdate only when it registers the worker itself.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp}'],
         globIgnores: ['tiles/**', 'data/**', 'basemap-assets/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
