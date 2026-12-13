@@ -32,7 +32,13 @@ import { initialLang, type Lang, LangContext, rememberLang, translator } from '.
 import { type BasemapId, isBasemapId, isLayerId, type LayerId } from './layers'
 import { MapView } from './map/MapView'
 import type { Selected, StyleState } from './map/style'
-import { formatPathwayFilters, type PathwayFilters, type PathwayTotals, parsePathwayFilters } from './pathways'
+import {
+  formatPathwayFilters,
+  PATHWAY_VIEWS,
+  type PathwayFilters,
+  type PathwayTotals,
+  parsePathwayFilters,
+} from './pathways'
 import { usePlacePoints } from './placePoints'
 import { isPlaceKind, PLACE_KINDS, type PlaceKind } from './places'
 import { hasCityData, REGION } from './region'
@@ -82,7 +88,7 @@ const PHONE_LAYOUT = '(max-width: 720px)'
 const ignore = () => {}
 
 /** Hash entries that belong to the Explore mode: a link with one opens there. */
-const EXPLORE_KEYS = ['layer', 'places', 'collisions', 'thefts', 'construction', 'comfort', 'pathways']
+const EXPLORE_KEYS = ['layer', 'places', 'collisions', 'thefts', 'construction', 'comfort', 'pathways', 'winter']
 
 /** The link's mode. Without one, phones open the route planner, unless the link shows a layer. */
 function readMode(hash: Record<string, string>): Mode {
@@ -110,6 +116,8 @@ interface UrlState {
   thefts: TheftFilters
   /** Which pathways the pathways layer shows. */
   pathways: PathwayFilters
+  /** Which pathways the winter layer shows. */
+  winter: PathwayFilters
   mode: Mode
   points: RoutePoints
   /** Places the route must pass through, in riding order. */
@@ -127,16 +135,15 @@ interface UrlState {
 
 function readUrl(): UrlState {
   const hash = parseHash(window.location.hash)
-  // Links to the winter layer open the pathways coloured by snow clearing, which replaced it.
-  const winter = hash.layer === 'winter'
   return {
-    layer: winter ? 'pathways' : isLayerId(hash.layer) ? hash.layer : DEFAULT_LAYER,
+    layer: isLayerId(hash.layer) ? hash.layer : DEFAULT_LAYER,
     placeKinds: (hash.places ?? '').split(',').filter(isPlaceKind),
     collisions: parseCollisionFilters(hash.collisions),
     thefts: parseTheftFilters(hash.thefts),
     construction: parseConstructionFilters(hash.construction),
     comfortPicks: parseComfortFilters(hash.comfort),
-    pathways: winter ? { ...parsePathwayFilters(hash.pathways), by: 'snow' } : parsePathwayFilters(hash.pathways),
+    pathways: parsePathwayFilters(hash.pathways),
+    winter: parsePathwayFilters(hash.winter, PATHWAY_VIEWS.winter),
     mode: readMode(hash),
     points: parsePoints(hash.route),
     vias: parseVias(hash.via),
@@ -161,6 +168,7 @@ function writeUrl(state: UrlState): void {
     ['construction', state.layer === 'construction' ? formatConstructionFilters(state.construction) : null],
     ['comfort', state.layer === 'comfort' ? formatComfortFilters(state.comfortPicks) : null],
     ['pathways', state.layer === 'pathways' ? formatPathwayFilters(state.pathways) : null],
+    ['winter', state.layer === 'winter' ? formatPathwayFilters(state.winter, PATHWAY_VIEWS.winter) : null],
     // Phones keep Explore in the link too, so a reload stays there.
     ['mode', riding || window.matchMedia(PHONE_LAYOUT).matches ? state.mode : null],
     // How far starts from the route's start, so the two modes share it.
@@ -243,6 +251,18 @@ function rememberRoadwork(on: boolean) {
   } catch {
     // Not remembered when storage is blocked.
   }
+}
+
+/** Overlays a layer sets for itself each time it is picked, whatever is remembered; not on How far. */
+interface LayerOverlays {
+  bikeLanes?: boolean
+  roadwork?: boolean
+}
+const LAYER_OVERLAYS: Partial<Record<LayerId, LayerOverlays>> = {
+  // The pathways layer draws the paths itself: the bike lanes start off.
+  pathways: { bikeLanes: false },
+  // Winter: the bike lanes and roadwork too, for getting about in the snow.
+  winter: { bikeLanes: true, roadwork: ROADWORK_SOURCES.length > 0 },
 }
 
 /**
@@ -421,8 +441,11 @@ export function App() {
   const [url, setUrl] = useState<UrlState>(readUrl)
   const [basemap, setBasemap] = useState<BasemapId>(() => storedBasemap(BASEMAP_KEY, 'light'))
   const [bikeLanes, setBikeLanes] = useState(storedBikeLanes)
-  // The pathways layer draws the paths itself: there the bike lanes start off, each time it is picked.
-  const [pathwayBikeLanes, setPathwayBikeLanes] = useState(false)
+  // What was switched of the layer's own overlays since it was picked.
+  const [ownSwitched, setOwnSwitched] = useState<{ layer: LayerId; overlays: LayerOverlays }>(() => ({
+    layer: url.layer,
+    overlays: {},
+  }))
   const [bikeRoutes, setBikeRoutes] = useState(storedBikeRoutes)
   const [wards, setWards] = useState(storedWards)
   const [roadwork, setRoadwork] = useState(storedRoadwork)
@@ -481,7 +504,6 @@ export function App() {
     thefts,
     construction,
     comfortPicks,
-    pathways,
     mode,
     points,
     vias,
@@ -497,6 +519,12 @@ export function App() {
   // Both need a router; without one their page only says so.
   const planning = mode === 'route' && ROUTER_URL !== null
   const reaching = mode === 'reach' && ROUTER_URL !== null
+  // The layer's own overlays, else those remembered.
+  const ownOverlays: LayerOverlays = reaching
+    ? {}
+    : { ...LAYER_OVERLAYS[layer], ...(ownSwitched.layer === layer && ownSwitched.overlays) }
+  const lanes = ownOverlays.bikeLanes ?? bikeLanes
+  const roadworkOn = ownOverlays.roadwork ?? roadwork
   // On phones the panel folds once both ends are set, to leave the route the screen.
   // Only new ends fold it: changing the style keeps it open.
   const ends = JSON.stringify([points[0]?.lngLat, points[1]?.lngLat, vias])
@@ -510,7 +538,7 @@ export function App() {
   const [routeStops, setRouteStops] = useState(() => !window.matchMedia(PHONE_LAYOUT).matches)
   const routeState = useRoute(ROUTER_URL, points, vias, profile, planning)
   // Roadwork: the closures, fetched live while the overlay is on or a bike route is planned.
-  const closures = useClosures(ROADWORK_SOURCES.length > 0 && (roadwork || (planning && travel === 'bike')), lang)
+  const closures = useClosures(ROADWORK_SOURCES.length > 0 && (roadworkOn || (planning && travel === 'bike')), lang)
   const plannedRoutes = planning ? visibleRoutes(routeState) : []
   // The route chosen holds for the trip it was chosen on: new points or another style start from the best.
   const trip = JSON.stringify([points.map((p) => p?.lngLat), vias, profile])
@@ -579,9 +607,7 @@ export function App() {
 
   useEffect(() => rememberBasemap(BASEMAP_KEY, basemap), [basemap])
   useEffect(() => rememberBikeLanes(bikeLanes), [bikeLanes])
-  useEffect(() => {
-    if (layer !== 'pathways') setPathwayBikeLanes(false)
-  }, [layer])
+  useEffect(() => setOwnSwitched({ layer, overlays: {} }), [layer])
   useEffect(() => rememberBikeRoutes(bikeRoutes), [bikeRoutes])
   useEffect(() => rememberWards(wards), [wards])
   useEffect(() => rememberRoadwork(roadwork), [roadwork])
@@ -620,6 +646,13 @@ export function App() {
   useEffect(() => {
     if (selected) setSheetOpen(true)
   }, [selected])
+
+  // An overlay the layer sets for itself, switched there until another layer is picked.
+  const switchOwn = (overlays: LayerOverlays) =>
+    setOwnSwitched((current) => ({
+      layer,
+      overlays: { ...(current.layer === layer && current.overlays), ...overlays },
+    }))
 
   // Turning the routes off lets go of a route picked on them.
   const changeBikeRoutes = useCallback((on: boolean) => {
@@ -692,8 +725,10 @@ export function App() {
     [update],
   )
 
-  // The card stays open: a mapper looks at a path one way, then the other.
-  const changePathways = useCallback((next: PathwayFilters) => update({ pathways: next }), [update])
+  // The winter layer keeps filters of its own. The card stays open: a mapper looks at a path one way, then the other.
+  const pathwayKey = layer === 'winter' ? 'winter' : 'pathways'
+  const pathwayFilters = url[pathwayKey]
+  const changePathways = useCallback((next: PathwayFilters) => update({ [pathwayKey]: next }), [update, pathwayKey])
 
   const changePlaceKinds = useCallback((placeKinds: readonly PlaceKind[]) => {
     setUrl((current) => ({ ...current, placeKinds }))
@@ -846,8 +881,6 @@ export function App() {
     () => (reaching ? { minutes, area: reachView === 'area' } : null),
     [reaching, minutes, reachView],
   )
-  const ownBikeLanes = layer === 'pathways' && !reachStyle
-  const lanes = ownBikeLanes ? pathwayBikeLanes : bikeLanes
   // Collisions: loaded once the layer is first shown, grouped into spots by the filters.
   const collisionData = useCollisionData(layer === 'collisions')
   const allSpots = useMemo(
@@ -914,9 +947,9 @@ export function App() {
       theftsBy: thefts.by,
       construction,
       comfort: comfortPicks,
-      roadwork,
-      closures: roadwork ? closureGeo : null,
-      pathways,
+      roadwork: roadworkOn,
+      closures: roadworkOn ? closureGeo : null,
+      pathways: pathwayFilters,
       bikeLanes: lanes,
       bikeRoutes,
       wards,
@@ -946,9 +979,9 @@ export function App() {
       thefts.by,
       construction,
       comfortPicks,
-      roadwork,
+      roadworkOn,
       closureGeo,
-      pathways,
+      pathwayFilters,
       lanes,
       bikeRoutes,
       wards,
@@ -1043,7 +1076,7 @@ export function App() {
       collisionFilters={collisions}
       theftSpots={shownTheftSpots}
       theftFilters={thefts}
-      pathwayFilters={pathways}
+      pathwayFilters={pathwayFilters}
       comfortFilters={comfortPicks}
       constructionFilters={construction}
     />
@@ -1118,10 +1151,14 @@ export function App() {
         onSelect={setSelected}
         popup={details && !phone ? details : null}
         onBasemapChange={setBasemap}
-        onBikeLanesChange={ownBikeLanes ? setPathwayBikeLanes : setBikeLanes}
+        onBikeLanesChange={
+          ownOverlays.bikeLanes === undefined ? setBikeLanes : (on: boolean) => switchOwn({ bikeLanes: on })
+        }
         onBikeRoutesChange={changeBikeRoutes}
         onWardsChange={setWards}
-        onRoadworkChange={setRoadwork}
+        onRoadworkChange={
+          ownOverlays.roadwork === undefined ? setRoadwork : (on: boolean) => switchOwn({ roadwork: on })
+        }
         onLightsChange={setLights}
         onRouteStopsChange={setRouteStops}
         routing={mapRouting}
@@ -1283,7 +1320,7 @@ export function App() {
                   constructionFilters={construction}
                   onConstructionFiltersChange={changeConstruction}
                   projects={projects}
-                  pathwayFilters={pathways}
+                  pathwayFilters={pathwayFilters}
                   onPathwayFiltersChange={changePathways}
                   pathwayTotals={tileMeta?.pathways?.rows ? tileMeta.pathways : null}
                 />

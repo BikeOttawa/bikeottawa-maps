@@ -9,6 +9,7 @@ Cycling maps for Ottawa–Gatineau, built on OpenStreetMap by [Bike Ottawa](http
 - **Places** for cyclists: parking, repairs, air, water, toilets, cafés
 - **Pathways** by surface, width, snow clearing, smoothness and lighting
 - **Comfort**: streets by level of traffic stress
+- **Winter**: which pathways get plowed, and which are lit
 - **Collisions** (City of Ottawa) and **bike thefts** (Ottawa Police)
 - **Projects**: the City's construction forecast
 - **Overlays**: bike lanes, bike routes, wards, roadwork, street lights
@@ -19,7 +20,7 @@ Cycling maps for Ottawa–Gatineau, built on OpenStreetMap by [Bike Ottawa](http
 
 The maps can be built for any area OpenStreetMap covers. Everything about a city lives in one folder under `regions/`: its area, names, logo, colour and router profiles, and its own data where it has some.
 
-- [Montréal](regions/montreal/README.md) is the example to copy: OSM data only, with Places, Pathways, Comfort and the route planner.
+- [Montréal](regions/montreal/README.md) is the example to copy: OSM data only, with Places, Pathways, Comfort, Winter and the route planner.
 - [Ottawa](regions/ottawa/README.md) adds the city's own collisions, thefts, construction projects and wards.
 
 ## Docs

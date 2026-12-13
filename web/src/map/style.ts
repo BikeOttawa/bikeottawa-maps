@@ -51,8 +51,11 @@ import {
 } from '../layers'
 import {
   colorBy,
-  DEFAULT_PATHWAY_FILTERS,
+  defaultPathwayFilters,
+  isPathwayView,
+  PATHWAY_VIEWS,
   type PathwayFilters,
+  type PathwayView,
   pathwayFilter,
   pathwayGroupOf,
   UNKNOWN_WIDTH,
@@ -155,9 +158,9 @@ export interface StyleState {
   closures?: FeatureCollection | null
   /** Which ways the comfort layer shows. */
   comfort?: ComfortFilters
-  /** Which pathways the pathways layer shows. */
+  /** Which pathways the pathways or winter layer shows, whichever is on. */
   pathways?: PathwayFilters
-  /** The bike lanes overlay, drawn over any basemap and data layer but the pathways one. */
+  /** The bike lanes overlay, drawn over any basemap and data layer but the pathways ones. */
   bikeLanes?: boolean
   /** The bike routes overlay: signed routes and mountain-bike trails. */
   bikeRoutes?: boolean
@@ -185,6 +188,7 @@ export const ROADWORK_LAYERS = ['closures-icon', 'closures-line']
 export const INTERACTIVE_LAYERS: Record<LayerId, string[]> = {
   comfort: ['comfort-line'],
   pathways: ['pathways-line'],
+  winter: ['pathways-line'],
   places: [
     ADDED_PLACES_LAYER,
     'places-icon',
@@ -674,13 +678,15 @@ function pathwayWidth(extra = 0): ExpressionSpecification {
 }
 
 /**
- * Pathways coloured by the legend's open row (surface at first), in yellow
- * where that is not tagged yet; those go on top, so the gaps show.
+ * Pathways coloured by the legend's open row (surface at first, snow clearing
+ * on the winter layer), in yellow where that is not tagged yet; those go on top,
+ * so the gaps show.
  */
 function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
-  const filters = state.pathways ?? DEFAULT_PATHWAY_FILTERS
-  const by = colorBy(filters)
-  const colors = pathwaySetColors(state.basemap)[by]
+  const view: PathwayView = isPathwayView(state.layer) ? PATHWAY_VIEWS[state.layer] : PATHWAY_VIEWS.pathways
+  const filters = state.pathways ?? defaultPathwayFilters(view)
+  const by = colorBy(filters, view)
+  const colors = pathwaySetColors(state.basemap, view)[by]
   const pale = state.basemap === 'light' || state.basemap === 'grey'
   const group = pathwayGroupOf(by)
   const unknown: ExpressionSpecification = ['==', group, 'unknown']
@@ -688,13 +694,14 @@ function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
     'match',
     group,
     ...Object.entries(colors).flat(),
-    pathwayColors(state.basemap).unknown,
+    colors.unknown ?? pathwayColors(state.basemap).unknown,
   ] as unknown as ExpressionSpecification
   const layout = {
     'line-cap': 'round' as const,
     'line-join': 'round' as const,
-    'line-sort-key': ['case', unknown, 1, 0] as ExpressionSpecification,
-    visibility: state.layer === 'pathways' && !state.reach ? ('visible' as const) : ('none' as const),
+    // Not tagged on top where it is yellow, to be mapped; under the rest where it is grey.
+    'line-sort-key': ['case', unknown, view.greyUnknown ? 0 : 1, view.greyUnknown ? 1 : 0] as ExpressionSpecification,
+    visibility: isPathwayView(state.layer) && !state.reach ? ('visible' as const) : ('none' as const),
   }
   const way = { type: 'line' as const, source: WAYS_SOURCE, 'source-layer': 'ways', filter: pathwayFilter(filters) }
   return [
@@ -794,9 +801,9 @@ function overlayLayers(state: StyleState, theme: Theme): LayerSpecification[] {
   return [...(showsWays(state) ? wayLayers : []), ...(loadsPlaces(state) ? placeLayers : [])]
 }
 
-/** Street data (comfort, pathways) is drawn on those layers, except under the reach map. */
+/** Street data (comfort, pathways, winter) is drawn on those layers, except under the reach map. */
 function showsWays(state: StyleState): boolean {
-  return (state.layer === 'comfort' || state.layer === 'pathways') && !state.reach
+  return (state.layer === 'comfort' || isPathwayView(state.layer)) && !state.reach
 }
 
 /** Places are drawn on their layer, once at least one kind is ticked (none is, to begin with). */

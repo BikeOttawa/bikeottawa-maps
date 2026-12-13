@@ -1,10 +1,10 @@
 /** The switchable data layers and their colours. Shared by the map style and the legend. */
 
 import type { ComfortSet } from './comfort'
-import type { KnownSurfaceId, PathwaySet, WidthBand } from './pathways'
+import type { KnownSurfaceId, PathwaySet, PathwayView, WidthBand } from './pathways'
 import { REGION } from './region'
 
-export const LAYER_IDS = ['places', 'pathways', 'comfort', 'collisions', 'thefts', 'construction'] as const
+export const LAYER_IDS = ['places', 'pathways', 'comfort', 'winter', 'collisions', 'thefts', 'construction'] as const
 export type LayerId = (typeof LAYER_IDS)[number]
 
 /** Layers made from a city's own data rather than from OpenStreetMap: a city shows those it has. */
@@ -239,11 +239,12 @@ const LIT_ON_DARK = { yes: '#FFC24A', no: '#6F7B80' }
  * The pathways layer's colours for each set the map can be coloured by. Ordered
  * sets run through one hue, strongest for the best (widest, smoothest): darkest
  * on pale ground, brightest on dark. Not tagged is yellow, so the gaps show;
- * grey for lighting.
+ * grey for lighting, and on a view that asks for grey.
  */
-export function pathwaySetColors(basemap: BasemapId): Record<PathwaySet, Record<string, string>> {
+export function pathwaySetColors(basemap: BasemapId, view?: PathwayView): Record<PathwaySet, Record<string, string>> {
   const pale = basemap === 'light' || basemap === 'grey'
-  const { surface, unknown } = pathwayColors(basemap)
+  const unknown = view?.greyUnknown ? OTHER : pathwayColors(basemap).unknown
+  const { surface } = pathwayColors(basemap)
   return {
     surface: { ...surface, unknown },
     // Cycle paths blue, paths green, footpaths purple: darker than the blue on pale

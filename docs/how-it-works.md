@@ -25,6 +25,12 @@ Collisions, Thefts and Projects come from the city's own data, not OSM. So do th
 - A least-length slider (300 m) hides short stubs, measured over the connected pathway network (`pipeline/islands.mjs`).
 - Bands: `pipeline/pathway-bands.mjs`; km per combination in `meta.json`.
 
+### Winter
+
+- The same pathways, all of them (no length slider), with only the snow clearing and lighting filters, coloured by snow clearing at first. Not tagged is grey, drawn under the rest. Its filters are its own, `winter=` in the URL (`PATHWAY_VIEWS` in `web/src/pathways.ts`).
+- Bike lanes and roadwork start on each time it is picked, whatever is remembered (`LAYER_OVERLAYS` in `web/src/App.tsx`).
+- Links to the old site's winter map open it.
+
 ### Comfort
 
 - Every street and path bikes may use, by level of traffic stress (1 to 4), from `pipeline/stressmodel.mjs` (first written as [stressmodel](https://github.com/BikeOttawa/stressmodel)).

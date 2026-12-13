@@ -18,7 +18,7 @@ import {
   pathwaySetColors,
   reachRamp,
 } from '../layers'
-import { colorBy, PATHWAY_GROUPS, type PathwayFilters } from '../pathways'
+import { colorBy, isPathwayView, PATHWAY_GROUPS, PATHWAY_VIEWS, type PathwayFilters } from '../pathways'
 import type { PlaceKind } from '../places'
 import { distanceByPart, partLook, ROUTE_PARTS, type RouteView } from '../route/breakdown'
 import type { Route } from '../route/brouter'
@@ -74,10 +74,10 @@ export function LayerPeek({
   constructionFilters,
 }: LayerProps): ReactNode {
   const { t, lang } = useI18n()
-  if (layer === 'pathways') {
+  if (isPathwayView(layer)) {
     // The colours of the row the map is coloured by, first to last, then not tagged.
-    const by = colorBy(pathwayFilters)
-    const colors = pathwaySetColors(basemap)[by]
+    const by = colorBy(pathwayFilters, PATHWAY_VIEWS[layer])
+    const colors = pathwaySetColors(basemap, PATHWAY_VIEWS[layer])[by]
     const all: readonly string[] = PATHWAY_GROUPS[by]
     const groups = by === 'surface' ? PAVED_TO_GROUND : all.filter((group) => group !== 'unknown')
     return (

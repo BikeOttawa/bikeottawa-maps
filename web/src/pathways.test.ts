@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  colorBy,
   DEFAULT_PATHWAY_FILTERS,
+  defaultPathwayFilters,
   formatPathwayFilters,
+  PATHWAY_VIEWS,
   type PathwayTotals,
   parsePathwayFilters,
   pathwayFilter,
@@ -61,6 +64,20 @@ describe('pathway filters', () => {
     expect(pathwayShownKm(totals, f)).toBe(15)
     expect(pathwayShownKm(totals, { ...DEFAULT_PATHWAY_FILTERS, minLength: 0 })).toBe(36)
     expect(pathwayShownKm(totals, { ...DEFAULT_PATHWAY_FILTERS, minLength: 1000 })).toBe(30)
+  })
+
+  it('keeps the winter layer to snow clearing and lighting, coloured by snow at first, every length shown', () => {
+    const winter = PATHWAY_VIEWS.winter
+    expect(parsePathwayFilters(undefined, winter)).toEqual(defaultPathwayFilters(winter))
+    expect(defaultPathwayFilters(winter).minLength).toBe(0)
+    expect(parsePathwayFilters('length:1000', winter).minLength).toBe(0)
+    expect(formatPathwayFilters(defaultPathwayFilters(winter), winter)).toBeNull()
+    expect(colorBy({ ...DEFAULT_PATHWAY_FILTERS, by: null }, winter)).toBe('snow')
+    const f = parsePathwayFilters('snow:yes;surface:gravel;lit:no;by:lit', winter)
+    expect(f.picks).toEqual({ snow: ['yes'], lit: ['no'] })
+    expect(f.by).toBe('lit')
+    expect(parsePathwayFilters('by:surface', winter).by).toBe('snow')
+    expect(formatPathwayFilters({ ...f, picks: { ...f.picks, width: ['2.5'] } }, winter)).toBe('snow:yes;lit:no;by:lit')
   })
 
   it('bands widths as the pipeline does', () => {

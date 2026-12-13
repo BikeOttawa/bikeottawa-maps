@@ -74,7 +74,7 @@
   "osm": { "createdBy": "BikeOttawa Maps", "hashtag": "#BikeOttawa" },
   "oldPages": {
     "lts": "layer=comfort",
-    "winter": "layer=pathways&pathways=by:snow",
+    "winter": "layer=winter",
     "pathways": "layer=pathways",
     "collisions": "layer=collisions",
     "amenities": "layer=places",

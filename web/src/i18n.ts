@@ -24,6 +24,10 @@ const en = {
   'layer.comfort.desc': 'How stressful each street is to ride',
   'layer.pathways': 'Pathways',
   'layer.pathways.desc': 'Paths open to bikes: surface, width, snow and more',
+  'layer.winter': 'Winter',
+  'layer.winter.desc': 'Which pathways get plowed, and which are lit',
+  'winter.hint':
+    'The open row colours the map. Tap a line to show only those paths; the thin mark is how it stands before anything else is picked. Grey: not tagged; tap a path to add it in OSM.',
   'pathways.filters': 'Filter the pathways',
   'pathways.surface': 'Surface',
   'pathways.surface.asphalt': 'Asphalt',
@@ -753,6 +757,10 @@ const fr: Record<keyof typeof en, string> = {
   'layer.comfort.desc': 'Le niveau de stress de chaque rue à vélo',
   'layer.pathways': 'Sentiers',
   'layer.pathways.desc': 'Sentiers à vélo\u00a0: revêtement, largeur, neige et plus',
+  'layer.winter': 'Hiver',
+  'layer.winter.desc': 'Les sentiers déneigés et éclairés',
+  'winter.hint':
+    'La rangée ouverte colore la carte. Touchez une ligne pour ne montrer que ces sentiers; le trait fin\u00a0: où elle en est avant tout autre choix. En gris\u00a0: non indiqué; touchez un sentier pour l’ajouter dans OSM.',
   'pathways.filters': 'Filtrer les sentiers',
   'pathways.surface': 'Revêtement',
   'pathways.surface.asphalt': 'Asphalte',

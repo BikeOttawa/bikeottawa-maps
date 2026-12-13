@@ -1,6 +1,6 @@
 import type { FeatureCollection } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { BASEMAP_IDS, LAYER_IDS, LTS_COLORS } from '../layers'
+import { BASEMAP_IDS, LAYER_IDS, LTS_COLORS, OTHER } from '../layers'
 import { DEFAULT_PATHWAY_FILTERS } from '../pathways'
 import { PLACE_KINDS } from '../places'
 import { partLook } from '../route/breakdown'
@@ -83,7 +83,8 @@ describe('buildStyle', () => {
         for (const mapLayer of INTERACTIVE_LAYERS[id]) {
           const found = style.layers.find((l) => l.id === mapLayer) as { layout?: { visibility?: string } } | undefined
           // The active layer is drawn; others are left out, or hidden when they share its tiles.
-          if (id === active) {
+          // Pathways and winter draw the same lines.
+          if (INTERACTIVE_LAYERS[active].includes(mapLayer)) {
             expect(found, `${mapLayer} when ${active}`).toBeDefined()
             expect(found?.layout?.visibility ?? 'visible', `${mapLayer} when ${active}`).toBe('visible')
           } else if (found) expect(found.layout?.visibility, `${mapLayer} when ${active}`).toBe('none')
@@ -115,10 +116,11 @@ describe('buildStyle', () => {
     expect(build({ layer: 'comfort', addedPlaces: [bench] }).sources['added-places']).toBeUndefined()
   })
 
-  it('loads street tiles only for comfort and pathways, place tiles only for places', () => {
+  it('loads street tiles only for comfort, pathways and winter, place tiles only for places', () => {
     const sources = (layerId: (typeof LAYER_IDS)[number]) => Object.keys(build({ layer: layerId }).sources)
     expect(sources('comfort')).toContain('overlays')
     expect(sources('pathways')).toContain('overlays')
+    expect(sources('winter')).toContain('overlays')
     expect(sources('comfort')).not.toContain('places')
     expect(sources('places')).toContain('places')
     // With no kind ticked there is nothing to draw, so nothing to load.
@@ -143,6 +145,23 @@ describe('buildStyle', () => {
     }
     expect(JSON.stringify(bySnow.paint['line-color'])).toContain('["coalesce",["get","winter"],"unknown"]')
     expect(JSON.stringify(bySnow.layout['line-sort-key'])).toContain('winter')
+  })
+
+  it('draws the pathways on the winter layer, coloured by snow clearing at first, not tagged grey and under', () => {
+    const line = (by: 'snow' | 'lit' | null) => {
+      const winter = { ...DEFAULT_PATHWAY_FILTERS, minLength: 0, by }
+      return layer(build({ layer: 'winter', pathways: winter }), 'pathways-line') as {
+        layout: { visibility: string; 'line-sort-key': unknown }
+        paint: { 'line-color': unknown }
+      }
+    }
+    const color = (by: 'snow' | 'lit' | null) => JSON.stringify(line(by).paint['line-color'])
+    expect(line('snow').layout.visibility).toBe('visible')
+    expect(color('snow')).toContain('["get","winter"]')
+    expect(color(null)).toContain('["get","winter"]')
+    expect(color('lit')).toContain('["get","lit_band"]')
+    expect(color('snow')).toContain(`"unknown","${OTHER}"`)
+    expect(JSON.stringify(line('snow').layout['line-sort-key'])).toMatch(/"unknown"\],0,1\]$/)
   })
 
   it('loads the wards only when turned on, labelled in the language picked', () => {

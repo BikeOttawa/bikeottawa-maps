@@ -4,7 +4,7 @@ import type { ComfortFilters, ComfortTotals } from '../comfort'
 import type { ConstructionFilters, ConstructionProps } from '../construction'
 import { useI18n } from '../i18n'
 import type { BasemapId, LayerId } from '../layers'
-import type { PathwayFilters, PathwayTotals } from '../pathways'
+import { isPathwayView, PATHWAY_VIEWS, type PathwayFilters, type PathwayTotals } from '../pathways'
 import { kindsInGroup, PLACE_GROUP_IDS, type PlaceGroupId, type PlaceKind, placeColor } from '../places'
 import type { Theft, TheftFilters, TheftSpot } from '../thefts'
 import { CollisionLegend } from './CollisionLegend'
@@ -38,6 +38,7 @@ interface Props {
   onConstructionFiltersChange: (filters: ConstructionFilters) => void
   /** The construction projects, for the counts; null while they load. */
   projects: readonly ConstructionProps[] | null
+  /** The pathways or winter layer's filters, whichever is on. */
   pathwayFilters: PathwayFilters
   onPathwayFiltersChange: (filters: PathwayFilters) => void
   /** Km of pathway by every combination of bands, from the pipeline; null when not known. */
@@ -85,8 +86,9 @@ export function Legend({
       {layer === 'comfort' && (
         <ComfortLegend filters={comfortFilters} onChange={onComfortFiltersChange} totals={comfortTotals} />
       )}
-      {layer === 'pathways' && (
+      {isPathwayView(layer) && (
         <PathwayLegend
+          view={PATHWAY_VIEWS[layer]}
           filters={pathwayFilters}
           onChange={onPathwayFiltersChange}
           totals={pathwayTotals}

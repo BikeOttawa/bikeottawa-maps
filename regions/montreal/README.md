@@ -8,7 +8,7 @@ Montreal's region shows what the maps look like for a city with nothing of its o
 | `brand/`      | A plain bicycle in the accent colour, drawn for this example                  |
 | `profiles/`   | `bike` and `walk`: copies of Ottawa's profiles, not tuned for Montreal        |
 
-What it shows: Places, Pathways and Comfort from OSM, the basemap, and roadwork on the province's roads from the shared `quebec511` source. Collisions, Thefts, Projects and wards stay hidden, as `region.json` names no `cityData`. The router uses SRTM elevation only.
+What it shows: Places, Pathways, Comfort and Winter from OSM, the basemap, and roadwork on the province's roads from the shared `quebec511` source. Collisions, Thefts, Projects and wards stay hidden, as `region.json` names no `cityData`. The router uses SRTM elevation only.
 
 ## Try it
 

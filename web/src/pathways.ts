@@ -5,7 +5,9 @@ import { type BandTotals, bandKm, formatBy, formatPicks, type Picks, parseBy, pa
 /**
  * The pathways layer: every path bikes are not kept off, coloured by the
  * filter row open in the legend (surface at first), those without that tag in
- * yellow so they can be mapped. The pipeline bands each pathway by surface,
+ * yellow so they can be mapped. The winter layer draws the same pathways with
+ * only the snow clearing and lighting rows, coloured by snow clearing at first.
+ * The pipeline bands each pathway by surface,
  * type, width and smoothness (pipeline/pathway-bands.mjs), reads its snow
  * clearing and whether it is lit,
  * and measures the island it is part of (`island_m`): all the pathways joined
@@ -45,18 +47,51 @@ export const pathwayGroupOf = (set: PathwaySet): ExpressionSpecification => [
   'unknown',
 ]
 
+/** A map drawn from the pathways: the filter rows it offers, and the one it is coloured by at first and with none open. */
+export interface PathwayView {
+  sets: readonly PathwaySet[]
+  initial: PathwaySet
+  /** Not tagged in grey, under the rest: a map for riding, not for mapping. */
+  greyUnknown?: boolean
+  /** Every pathway, short stubs too, with no length slider. */
+  allLengths?: boolean
+}
+
+export const PATHWAY_VIEWS = {
+  pathways: { sets: PATHWAY_SETS, initial: 'surface' },
+  winter: { sets: ['snow', 'lit'], initial: 'snow', greyUnknown: true, allLengths: true },
+} as const satisfies Record<string, PathwayView>
+export type PathwayViewId = keyof typeof PATHWAY_VIEWS
+
+/** The layers drawn from the pathways. */
+export function isPathwayView(layer: string): layer is PathwayViewId {
+  return Object.hasOwn(PATHWAY_VIEWS, layer)
+}
+
 export interface PathwayFilters {
   picks: Picks<PathwaySet>
   /** Only pathways joined up into at least this much pathway, in metres. */
   minLength: number
-  /** The legend's open row, which the map is coloured by; none open colours it by surface. */
+  /** The legend's open row, which the map is coloured by; none open colours it by the view's first. */
   by: PathwaySet | null
 }
 
 export const DEFAULT_PATHWAY_FILTERS: PathwayFilters = { picks: {}, minLength: 300, by: 'surface' }
 
+export const defaultPathwayFilters = (view: PathwayView): PathwayFilters => ({
+  picks: {},
+  minLength: view.allLengths ? 0 : DEFAULT_PATHWAY_FILTERS.minLength,
+  by: view.initial,
+})
+
 /** The set the map is coloured by. */
-export const colorBy = (f: PathwayFilters): PathwaySet => f.by ?? 'surface'
+export const colorBy = (f: PathwayFilters, view: PathwayView = PATHWAY_VIEWS.pathways): PathwaySet =>
+  f.by ?? view.initial
+
+/** Only the picks of the view's sets. */
+function picksIn(picks: Picks<PathwaySet>, view: PathwayView): Picks<PathwaySet> {
+  return Object.fromEntries(Object.entries(picks).filter(([set]) => view.sets.includes(set as PathwaySet)))
+}
 
 /** Width a pathway is drawn at when its width is not tagged. */
 export const UNKNOWN_WIDTH = 1.5
@@ -111,23 +146,27 @@ export function nearestLength(metres: number): number {
 
 /**
  * In the URL as `pathways=surface:ground,gravel;width:2.5;length:1000;by:snow`:
- * the groups picked of each set, then the least island length and the row the
- * map is coloured by (`none` for none open), each unless it is the default.
+ * the groups picked of each of the view's sets, then the least island length
+ * and the row the map is coloured by (`none` for none open), each unless it is
+ * the default.
  */
-export function formatPathwayFilters(f: PathwayFilters): string | null {
-  const parts = formatPicks(PATHWAY_GROUPS, f.picks)
-  if (f.minLength !== DEFAULT_PATHWAY_FILTERS.minLength) parts.push(`length:${f.minLength}`)
-  const by = formatBy(f.by, 'surface')
+export function formatPathwayFilters(f: PathwayFilters, view: PathwayView = PATHWAY_VIEWS.pathways): string | null {
+  const parts = formatPicks(PATHWAY_GROUPS, picksIn(f.picks, view))
+  if (!view.allLengths && f.minLength !== DEFAULT_PATHWAY_FILTERS.minLength) parts.push(`length:${f.minLength}`)
+  const by = formatBy(f.by, view.initial)
   if (by) parts.push(by)
   return parts.join(';') || null
 }
 
-export function parsePathwayFilters(text: string | undefined): PathwayFilters {
+export function parsePathwayFilters(
+  text: string | undefined,
+  view: PathwayView = PATHWAY_VIEWS.pathways,
+): PathwayFilters {
   const length = (text ?? '').split(';').find((part) => part.startsWith('length:'))
   const metres = Number(length?.slice('length:'.length) || Number.NaN)
   return {
-    picks: parsePicks(PATHWAY_GROUPS, text),
-    minLength: metres >= 0 ? nearestLength(metres) : DEFAULT_PATHWAY_FILTERS.minLength,
-    by: parseBy(text, PATHWAY_SETS, 'surface'),
+    picks: picksIn(parsePicks(PATHWAY_GROUPS, text), view),
+    minLength: view.allLengths ? 0 : metres >= 0 ? nearestLength(metres) : DEFAULT_PATHWAY_FILTERS.minLength,
+    by: parseBy(text, view.sets, view.initial),
   }
 }
