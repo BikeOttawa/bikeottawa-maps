@@ -14,8 +14,8 @@ interface Props {
   at: [number, number]
   /** None: notes only. */
   edit: EditKind | null
-  /** Told after a save, so the live tags are fetched again. */
-  onSaved: () => void
+  /** Told after a save, with the tags as saved: the live tags are fetched again, the map drawn with them. */
+  onSaved: (tags: Record<string, string>) => void
   /** The changeset the feature was just added in, to say so. */
   added?: number
 }
@@ -39,11 +39,11 @@ export function CardEdits({ path, at, edit, onSaved, added }: Props) {
         <TagEditor
           path={path}
           kind={edit}
-          onClose={(changeset) => {
+          onClose={(saved) => {
             setOpen(null)
-            if (changeset === null) return
-            setDone({ text: 'edit.saved', link: 'edit.changeset', href: `${OSM_URL}/changeset/${changeset}` })
-            onSaved()
+            if (saved === null) return
+            setDone({ text: 'edit.saved', link: 'edit.changeset', href: `${OSM_URL}/changeset/${saved.changeset}` })
+            onSaved(saved.tags)
           }}
         />
       </Suspense>

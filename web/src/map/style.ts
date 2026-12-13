@@ -25,6 +25,7 @@ import {
   constructionFilter,
   DEFAULT_CONSTRUCTION_FILTERS,
 } from '../construction'
+import type { EditedWay } from '../editedWays'
 import type { Lang } from '../i18n'
 import {
   type BasemapId,
@@ -172,6 +173,8 @@ export interface StyleState {
   placeHighlight?: { kind: PlaceKind; points: readonly [number, number][] } | null
   /** Places this person added that the tiles do not have yet, shown on the places layer whatever kinds are ticked. */
   addedPlaces?: readonly AddedPlace[]
+  /** Ways this person edited that the tiles do not have yet, drawn as saved. */
+  editedWays?: readonly EditedWay[]
 }
 
 /** Layers of the bike routes overlay a click can hit, under those of the data layer. */
@@ -1784,7 +1787,7 @@ export function buildStyle(state: StyleState, assetsBase: string): StyleSpecific
         },
       }),
     },
-    layers: [
+    layers: withEditedWays(state.editedWays ?? [], [
       ...base.slice(0, at),
       ...lights.under,
       ...routeBandLayers(state),
@@ -1816,6 +1819,31 @@ export function buildStyle(state: StyleState, assetsBase: string): StyleSpecific
       ...roadworkLayers(state),
       ...routeBubbleLayers(state.routeHighlight),
       ...otherRouteLabelLayers(state.routeOthersDim ?? false),
-    ],
+    ]),
   }
+}
+
+/**
+ * Layers of the ways that read the properties of edited ways from the style,
+ * not the tiles: what they `get` and `has` is looked up in the edit for them.
+ */
+function withEditedWays(edited: readonly EditedWay[], layers: LayerSpecification[]): LayerSpecification[] {
+  if (!edited.length) return layers
+  const byId = new Map(edited.map((way) => [way.id, way.props]))
+  const props = ['match', ['id'], ...[...byId].flatMap(([id, wayProps]) => [id, ['literal', wayProps]]), ['properties']]
+  const read = (value: unknown): unknown => {
+    if (!Array.isArray(value) || value[0] === 'literal') return value
+    if ((value[0] === 'get' || value[0] === 'has') && value.length === 2) return [value[0], value[1], props]
+    return value.map(read)
+  }
+  const readAll = (values: object) =>
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [key, read(value)]))
+  return layers.map((layer) => {
+    if (!('source-layer' in layer) || layer.source !== WAYS_SOURCE || layer['source-layer'] !== 'ways') return layer
+    const copy = { ...layer }
+    if (layer.filter) copy.filter = read(layer.filter) as FilterSpecification
+    if (layer.layout) copy.layout = readAll(layer.layout)
+    if (layer.paint) copy.paint = readAll(layer.paint)
+    return copy as LayerSpecification
+  })
 }

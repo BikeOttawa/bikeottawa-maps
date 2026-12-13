@@ -13,8 +13,9 @@ COPY web/package.json web/
 COPY pipeline/package.json pipeline/
 RUN npm ci --workspace web
 COPY regions regions
-# Shared with the tile pipeline: surface groups, the pathways' length steps, the stress model and the places' tags.
-COPY pipeline/surface-groups.json pipeline/pathway-lengths.json pipeline/stressmodel.mjs pipeline/stressmodel.d.mts pipeline/place-kinds.mjs pipeline/place-kinds.d.mts pipeline/
+# Shared with the tile pipeline: surface groups, the pathways' length steps, the stress model, the places' tags,
+# and what a way's tags make in the tiles, for ways edited from the site.
+COPY pipeline/surface-groups.json pipeline/pathway-lengths.json pipeline/stressmodel.mjs pipeline/stressmodel.d.mts pipeline/place-kinds.mjs pipeline/place-kinds.d.mts pipeline/classify.mjs pipeline/classify.d.mts pipeline/comfort.mjs pipeline/comfort.d.mts pipeline/pathway-bands.mjs pipeline/pathway-bands.d.mts pipeline/
 COPY web web
 RUN npm run build --workspace web
 

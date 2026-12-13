@@ -164,6 +164,18 @@ describe('buildStyle', () => {
     expect(JSON.stringify(line('snow').layout['line-sort-key'])).toMatch(/"unknown"\],0,1\]$/)
   })
 
+  it('draws a way edited here with its edit, not its tile, until the tiles have it', () => {
+    const editedWays = [{ id: 7, props: { pathway: true, lit_band: 'yes' }, edited: '2026-12-13T09:00:00Z' }]
+    const lit = { ...DEFAULT_PATHWAY_FILTERS, by: 'lit' as const, picks: { lit: ['yes'] } }
+    const line = (patch: Partial<StyleState>) =>
+      JSON.stringify(layer(build({ layer: 'pathways', pathways: lit, ...patch }), 'pathways-line'))
+    const props = '["match",["id"],7,["literal",{"pathway":true,"lit_band":"yes"}],["properties"]]'
+    expect(line({})).not.toContain('["id"]')
+    expect(line({ editedWays })).toContain(`["get","lit_band",${props}]`)
+    expect(line({ editedWays })).toContain(`["has","pathway",${props}]`)
+    expect(line({ editedWays })).not.toContain('["get","lit_band"]')
+  })
+
   it('loads the wards only when turned on, labelled in the language picked', () => {
     expect(build().sources.wards).toBeUndefined()
     expect(build().layers.some((l) => l.id.startsWith('wards'))).toBe(false)

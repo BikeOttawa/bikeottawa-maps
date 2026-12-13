@@ -82,7 +82,8 @@ export function TagEditor({
 }: {
   path: string
   kind: EditKind
-  onClose: (changeset: number | null) => void
+  /** Told of the save, with the feature's tags as saved; null when closed without one. */
+  onClose: (saved: { changeset: number; tags: Record<string, string> } | null) => void
 }) {
   const { t } = useI18n()
   const user = useOsmUser()
@@ -121,8 +122,8 @@ export function TagEditor({
     setStatus('saving')
     setNotice(null)
     try {
-      const { changeset } = await osm.save(element, changes, kind.thing)
-      onClose(changeset)
+      const saved = await osm.save(element, changes, kind.thing)
+      onClose({ changeset: saved.changeset, tags: saved.element.tags })
     } catch (error) {
       const reason = error instanceof EditError ? error.reason : 'failed'
       if (reason === 'conflict') {

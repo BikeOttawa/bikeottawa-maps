@@ -27,6 +27,7 @@ import { LayerPeek, ReachPeek, RoutePeek } from './components/SheetPeek'
 import { TheftCard } from './components/TheftCard'
 import { ASSETS_BASE, ROUTER_URL } from './config'
 import { type ConstructionFilters, formatConstructionFilters, parseConstructionFilters } from './construction'
+import { editsNotInTiles, rememberEditedWays, storedEditedWays, withEdit } from './editedWays'
 import { osmViewUrl, parseHash, withHashParam } from './hash'
 import { initialLang, type Lang, LangContext, rememberLang, translator } from './i18n'
 import { type BasemapId, isBasemapId, isLayerId, type LayerId } from './layers'
@@ -479,6 +480,13 @@ export function App() {
     [addedPlaces, tileMeta?.osmTimestamp],
   )
   useEffect(() => rememberAddedPlaces(shownAdded), [shownAdded])
+  // Ways edited from their cards, drawn as saved until the tiles have the edit.
+  const [editedWays, setEditedWays] = useState(storedEditedWays)
+  const shownEdits = useMemo(
+    () => editsNotInTiles(editedWays, tileMeta?.osmTimestamp),
+    [editedWays, tileMeta?.osmTimestamp],
+  )
+  useEffect(() => rememberEditedWays(shownEdits), [shownEdits])
   // Notes still open are asked about once a visit, one request each: a closed one's place goes once
   // the tiles are newer, a deleted one's at once. The OSM API loads only when there are some.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once a visit
@@ -956,6 +964,7 @@ export function App() {
       lights,
       placeHighlight,
       addedPlaces: shownAdded,
+      editedWays: shownEdits,
     }),
     [
       lang,
@@ -988,6 +997,7 @@ export function App() {
       lights,
       placeHighlight,
       shownAdded,
+      shownEdits,
     ],
   )
   const mapRouting = useMemo(
@@ -1094,6 +1104,19 @@ export function App() {
     </span>
   ) : null
 
+  // A way edited here, with its edit, until the tiles have it.
+  const shownWay =
+    selected?.kind === 'way'
+      ? { ...selected, props: shownEdits.find((edit) => edit.id === selected.id)?.props ?? selected.props }
+      : null
+  // Its new tags, made into the properties its tile will have: the computing loads only then.
+  function wayEdited(way: { id: number; props: Record<string, unknown> }, tags: Record<string, string>) {
+    import('./wayProps').then(({ wayProps }) => {
+      const props = wayProps(tags, way.props)
+      if (props) setEditedWays((ways) => withEdit(ways, { id: way.id, props, edited: new Date().toISOString() }))
+    })
+  }
+
   // Details of the selection: a popup beside it on the map, or the bottom sheet on phones.
   const details =
     // Planning, places open a card, and the route's barriers and roadwork.
@@ -1138,9 +1161,10 @@ export function App() {
       />
     ) : (
       <FeatureCard
-        selected={selected}
+        selected={shownWay ?? selected}
         onClose={() => setSelected(null)}
         onRouteHere={ROUTER_URL ? (label) => routeHere(selected.at, label) : undefined}
+        onSaved={shownWay ? (tags) => wayEdited(shownWay, tags) : undefined}
       />
     )
 

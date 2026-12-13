@@ -91,9 +91,11 @@ interface Props {
   onClose: () => void
   /** Plans a route to a place, named as given; left out where there is no router. */
   onRouteHere?: (label: string) => void
+  /** Told of the tags saved from the card. */
+  onSaved?: (tags: Record<string, string>) => void
 }
 
-export function FeatureCard({ selected, onClose, onRouteHere }: Props) {
+export function FeatureCard({ selected, onClose, onRouteHere, onSaved }: Props) {
   const { t, lang } = useI18n()
   const { props } = selected
   // Each save fetches the live tags again.
@@ -299,7 +301,10 @@ export function FeatureCard({ selected, onClose, onRouteHere }: Props) {
           path={`${type}/${id}`}
           at={selected.at}
           edit={editKind(selected.kind, props)}
-          onSaved={() => setSaves((n) => n + 1)}
+          onSaved={(tags) => {
+            setSaves((n) => n + 1)
+            onSaved?.(tags)
+          }}
           added={selected.kind === 'place' ? selected.added : undefined}
         />
       )}
