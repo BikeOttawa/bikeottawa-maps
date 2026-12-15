@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds web/public/tiles/overlays.pmtiles (streets), places.pmtiles, night.pmtiles
+# Builds web/public/tiles/overlays.pmtiles (streets), sidewalks.pmtiles, places.pmtiles, night.pmtiles
 # (lit ways + street lamps), routes.pmtiles and routes.json (signed bike routes) and
 # places/<kind>.json (where each kind of place is) for the region's map area (regions/region.mjs),
 # from OSM data brought up to date by pipeline/update-osm.sh.
@@ -47,6 +47,12 @@ tippecanoe --force --quiet -o "$OUT/overlays.pmtiles" \
   --name "$TITLE streets" --attribution "© OpenStreetMap contributors" \
   -L "ways:$WORK/ways.geojsonseq"
 
+# Sidewalks, for the winter layer: many, so loaded only when it shows them.
+tippecanoe --force --quiet -o "$OUT/sidewalks.pmtiles" \
+  -Z10 -z14 -r1 --read-parallel --no-feature-limit --no-tile-size-limit \
+  --name "$TITLE sidewalks" --attribution "© OpenStreetMap contributors" \
+  -L "sidewalks:$WORK/sidewalks.geojsonseq"
+
 # Each place kind has its own zoom to appear from, so nothing needs dropping.
 tippecanoe --force --quiet -o "$OUT/places.pmtiles" \
   -Z9 -z14 -r1 --read-parallel --no-feature-limit --no-tile-size-limit \
@@ -81,5 +87,5 @@ else
   rm -f "$OUT/construction.geojson"
 fi
 
-ls -lh "$OUT/overlays.pmtiles" "$OUT/places.pmtiles" "$OUT/night.pmtiles" "$OUT/routes.pmtiles"
+ls -lh "$OUT/overlays.pmtiles" "$OUT/sidewalks.pmtiles" "$OUT/places.pmtiles" "$OUT/night.pmtiles" "$OUT/routes.pmtiles"
 cat "$OUT/meta.json"

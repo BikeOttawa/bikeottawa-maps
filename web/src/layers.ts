@@ -1,7 +1,7 @@
 /** The switchable data layers and their colours. Shared by the map style and the legend. */
 
 import type { ComfortSet } from './comfort'
-import type { KnownSurfaceId, PathwaySet, PathwayView, WidthBand } from './pathways'
+import type { KnownSurfaceId, PathwayExtra, PathwaySet, PathwayView, WidthBand } from './pathways'
 import { REGION } from './region'
 
 export const LAYER_IDS = ['places', 'pathways', 'comfort', 'winter', 'collisions', 'thefts', 'construction'] as const
@@ -273,6 +273,25 @@ export function wardColors(basemap: BasemapId): { ottawa: string; gatineau: stri
 }
 
 export const WINTER_COLORS = { yes: '#1B5FAE', no: '#E07B1A', unknown: '#6F7B80' } as const
+
+/**
+ * The winter layer's extras as they usually are: plowed sidewalks, a light blue
+ * beside the pathways' blue, and unplowed unpaved pathways, a dark orange near
+ * brown. The other way round, they take the pathways' colours.
+ */
+export function winterExtraColors(basemap: BasemapId): Record<PathwayExtra, string> {
+  return basemap === 'light' || basemap === 'grey'
+    ? { sidewalks: '#6CBDEB', unpaved: '#97480B' }
+    : { sidewalks: '#B5E0FA', unpaved: '#9C5228' }
+}
+
+/** A way's snow clearing on its card, which is pale, in the winter layer's colours. */
+export function winterColor(props: Record<string, unknown>): string {
+  const extras = winterExtraColors('light')
+  if (props.sidewalk && props.winter === 'yes') return extras.sidewalks
+  if (props.unpaved && props.winter === 'no') return extras.unpaved
+  return WINTER_COLORS[props.winter as keyof typeof WINTER_COLORS] ?? WINTER_COLORS.unknown
+}
 
 /** Bike infrastructure ridden, on the route card and the comfort layer: green to orange, from apart from cars to among them; shoulders, often beside fast traffic, in a sand of their own. */
 export const BIKEWAY_PART_COLORS = { lane: '#F2C200', shoulder: '#BFA05A', traffic: '#E8701A' } as const

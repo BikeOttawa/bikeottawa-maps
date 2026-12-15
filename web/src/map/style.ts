@@ -49,6 +49,7 @@ import {
   STREET_LIGHT_ON_PALE,
   theftColors,
   wardColors,
+  winterExtraColors,
 } from '../layers'
 import {
   colorBy,
@@ -59,6 +60,9 @@ import {
   type PathwayView,
   pathwayFilter,
   pathwayGroupOf,
+  showsSidewalks,
+  showsUnpaved,
+  sidewalkFilter,
   UNKNOWN_WIDTH,
 } from '../pathways'
 import type { PlacePoints } from '../placePoints'
@@ -187,11 +191,14 @@ const ADDED_PLACES_SOURCE = 'added-places'
 /** Layers of the roadwork overlay a click can hit, over those of the data layer. */
 export const ROADWORK_LAYERS = ['closures-icon', 'closures-line']
 
+/** The sidewalks, on the winter layer when asked for. */
+const SIDEWALKS_LAYER = 'sidewalks-line'
+
 /** Layers a click can hit, per data layer. */
 export const INTERACTIVE_LAYERS: Record<LayerId, string[]> = {
   comfort: ['comfort-line'],
   pathways: ['pathways-line'],
-  winter: ['pathways-line'],
+  winter: ['pathways-line', SIDEWALKS_LAYER],
   places: [
     ADDED_PLACES_LAYER,
     'places-icon',
@@ -680,25 +687,46 @@ function pathwayWidth(extra = 0): ExpressionSpecification {
   ] as ExpressionSpecification
 }
 
-/**
- * Pathways coloured by the legend's open row (surface at first, snow clearing
- * on the winter layer), in yellow where that is not tagged yet; those go on top,
- * so the gaps show.
- */
-function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
+/** The winter and pathways layers' view and filters, whichever is on. */
+function pathwayState(state: StyleState): { view: PathwayView; filters: PathwayFilters } {
   const view: PathwayView = isPathwayView(state.layer) ? PATHWAY_VIEWS[state.layer] : PATHWAY_VIEWS.pathways
-  const filters = state.pathways ?? defaultPathwayFilters(view)
+  return { view, filters: state.pathways ?? defaultPathwayFilters(view) }
+}
+
+/** The line colours of the legend's open row, by group. */
+function pathwayColor(state: StyleState): ExpressionSpecification {
+  const { view, filters } = pathwayState(state)
   const by = colorBy(filters, view)
   const colors = pathwaySetColors(state.basemap, view)[by]
-  const pale = state.basemap === 'light' || state.basemap === 'grey'
-  const group = pathwayGroupOf(by)
-  const unknown: ExpressionSpecification = ['==', group, 'unknown']
-  const color = [
+  return [
     'match',
-    group,
+    pathwayGroupOf(by),
     ...Object.entries(colors).flat(),
     colors.unknown ?? pathwayColors(state.basemap).unknown,
   ] as unknown as ExpressionSpecification
+}
+
+const pathwayCasingColor = (state: StyleState) =>
+  state.basemap === 'light' || state.basemap === 'grey' ? 'rgba(22, 36, 43, 0.45)' : 'rgba(0, 0, 0, 0.6)'
+
+/**
+ * Pathways coloured by the legend's open row (surface at first, snow clearing
+ * on the winter layer), in yellow where that is not tagged yet; those go on top,
+ * so the gaps show. On the winter layer, unplowed unpaved ones have a colour of their own.
+ */
+function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
+  const { view, filters } = pathwayState(state)
+  const by = colorBy(filters, view)
+  const unknown: ExpressionSpecification = ['==', pathwayGroupOf(by), 'unknown']
+  const color: ExpressionSpecification =
+    by === 'snow' && view.extras?.includes('unpaved')
+      ? [
+          'case',
+          ['all', ['has', 'unpaved'], ['==', pathwayGroupOf('snow'), 'no']],
+          winterExtraColors(state.basemap).unpaved,
+          pathwayColor(state),
+        ]
+      : pathwayColor(state)
   const layout = {
     'line-cap': 'round' as const,
     'line-join': 'round' as const,
@@ -706,14 +734,19 @@ function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
     'line-sort-key': ['case', unknown, view.greyUnknown ? 0 : 1, view.greyUnknown ? 1 : 0] as ExpressionSpecification,
     visibility: isPathwayView(state.layer) && !state.reach ? ('visible' as const) : ('none' as const),
   }
-  const way = { type: 'line' as const, source: WAYS_SOURCE, 'source-layer': 'ways', filter: pathwayFilter(filters) }
+  const way = {
+    type: 'line' as const,
+    source: WAYS_SOURCE,
+    'source-layer': 'ways',
+    filter: pathwayFilter(filters, view),
+  }
   return [
     {
       ...way,
       id: 'pathways-casing',
       layout,
       paint: {
-        'line-color': pale ? 'rgba(22, 36, 43, 0.45)' : 'rgba(0, 0, 0, 0.6)',
+        'line-color': pathwayCasingColor(state),
         'line-width': pathwayWidth(1.5),
         'line-opacity': fade,
       },
@@ -722,6 +755,55 @@ function pathwayLayers(state: StyleState, fade: number): LayerSpecification[] {
       ...way,
       id: 'pathways-line',
       layout,
+      paint: { 'line-color': color, 'line-width': pathwayWidth(), 'line-opacity': fade },
+    },
+  ]
+}
+
+/** Whether the sidewalks are drawn, and so their tiles loaded. */
+function drawsSidewalks(state: StyleState): boolean {
+  const { view, filters } = pathwayState(state)
+  return showsSidewalks(filters, view) && !state.reach
+}
+
+/**
+ * The sidewalks, when the winter layer's box is ticked: thin, under the bike
+ * lanes and the pathways. Plowed ones light blue; the rest, and the other rows,
+ * in the pathways' colours.
+ */
+function sidewalkLayers(state: StyleState, theme: Theme): LayerSpecification[] {
+  if (!drawsSidewalks(state)) return []
+  const { view, filters } = pathwayState(state)
+  const fade = state.route ? 0.35 : 1
+  const color: ExpressionSpecification =
+    colorBy(filters, view) === 'snow'
+      ? ['case', ['==', pathwayGroupOf('snow'), 'yes'], winterExtraColors(state.basemap).sidewalks, pathwayColor(state)]
+      : pathwayColor(state)
+  const way = {
+    type: 'line' as const,
+    source: SIDEWALKS_SOURCE,
+    'source-layer': 'sidewalks',
+    layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+  }
+  return [
+    {
+      ...way,
+      id: 'sidewalks-casing',
+      // Zoomed out, the outlines of so many lines would darken their light blue.
+      minzoom: 14,
+      filter: sidewalkFilter(filters),
+      paint: { 'line-color': pathwayCasingColor(state), 'line-width': pathwayWidth(1), 'line-opacity': fade },
+    },
+    {
+      ...way,
+      id: 'selected-sidewalk',
+      filter: ['==', ['id'], state.selected?.kind === 'way' ? state.selected.id : -1],
+      paint: { 'line-color': theme.contrast, 'line-width': pathwayWidth(5) },
+    },
+    {
+      ...way,
+      id: SIDEWALKS_LAYER,
+      filter: sidewalkFilter(filters),
       paint: { 'line-color': color, 'line-width': pathwayWidth(), 'line-opacity': fade },
     },
   ]
@@ -824,6 +906,8 @@ function loadsPlaces(state: StyleState): boolean {
 
 /** Street data and places come in tile sets of their own, so each loads only for its layer. */
 const WAYS_SOURCE = 'overlays'
+/** Sidewalks too, for the winter layer when its box is ticked. */
+const SIDEWALKS_SOURCE = 'sidewalks'
 const ROUTES_SOURCE = 'routes'
 
 const byLevel = (colors: Record<RouteLevelId, string>): ExpressionSpecification => [
@@ -895,6 +979,12 @@ function routeLabelLayers(state: StyleState, theme: Theme): LayerSpecification[]
   ]
 }
 
+/** Keeps the unpaved pathways out where the layer leaves them out; null where it does not, and on How far. */
+function unpavedLeftOut(state: StyleState): FilterSpecification | null {
+  const { view, filters } = pathwayState(state)
+  return state.reach || showsUnpaved(filters, view) ? null : ['!', ['has', 'unpaved']]
+}
+
 /**
  * Bike lanes over the basemap: dedicated ways solid green, painted lanes dashed,
  * shared lanes dotted, paved shoulders yellow. Under the data layers, How far's
@@ -932,8 +1022,9 @@ function bikeLaneLayers(state: StyleState): LayerSpecification[] {
     shoulder: { cap: 'round' },
   }
   // On the comfort layer, the bike lanes follow its picks: picking primary roads shows their lanes alone.
+  // On the winter layer, they leave out the unpaved pathways when it does.
   const comfort = state.comfort ?? DEFAULT_COMFORT_FILTERS
-  const picks = state.layer === 'comfort' && comfortPicked(comfort) ? comfortFilter(comfort) : null
+  const picks = state.layer === 'comfort' && comfortPicked(comfort) ? comfortFilter(comfort) : unpavedLeftOut(state)
   const layer = (
     id: string,
     kind: BikewayId,
@@ -1684,6 +1775,9 @@ export function buildStyle(state: StyleState, assetsBase: string): StyleSpecific
       ...((showsWays(state) || state.bikeLanes) && {
         [WAYS_SOURCE]: { type: 'vector', url: `pmtiles://${assetsBase}/tiles/overlays.pmtiles` },
       }),
+      ...(drawsSidewalks(state) && {
+        [SIDEWALKS_SOURCE]: { type: 'vector', url: `pmtiles://${assetsBase}/tiles/sidewalks.pmtiles` },
+      }),
       ...(state.bikeRoutes && {
         [ROUTES_SOURCE]: { type: 'vector', url: `pmtiles://${assetsBase}/tiles/routes.pmtiles` },
       }),
@@ -1791,6 +1885,7 @@ export function buildStyle(state: StyleState, assetsBase: string): StyleSpecific
       ...base.slice(0, at),
       ...lights.under,
       ...routeBandLayers(state),
+      ...sidewalkLayers(state, theme),
       ...bikeLaneLayers(state),
       ...overlayLayers(state, theme),
       ...wards.lines,
@@ -1839,7 +1934,7 @@ function withEditedWays(edited: readonly EditedWay[], layers: LayerSpecification
   const readAll = (values: object) =>
     Object.fromEntries(Object.entries(values).map(([key, value]) => [key, read(value)]))
   return layers.map((layer) => {
-    if (!('source-layer' in layer) || layer.source !== WAYS_SOURCE || layer['source-layer'] !== 'ways') return layer
+    if (!('source-layer' in layer) || ![WAYS_SOURCE, SIDEWALKS_SOURCE].includes(String(layer.source))) return layer
     const copy = { ...layer }
     if (layer.filter) copy.filter = read(layer.filter) as FilterSpecification
     if (layer.layout) copy.layout = readAll(layer.layout)

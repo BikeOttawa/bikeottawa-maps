@@ -3,6 +3,7 @@ import {
   colorBy,
   DEFAULT_PATHWAY_FILTERS,
   defaultPathwayFilters,
+  extraKm,
   formatPathwayFilters,
   PATHWAY_VIEWS,
   type PathwayTotals,
@@ -30,7 +31,12 @@ describe('pathway filters', () => {
   })
 
   it('round-trips through the URL', () => {
-    const f = { picks: { surface: ['ground', 'gravel'], width: ['2.5'] }, minLength: 1000, by: 'snow' as const }
+    const f = {
+      picks: { surface: ['ground', 'gravel'], width: ['2.5'] },
+      minLength: 1000,
+      by: 'snow' as const,
+      extras: [],
+    }
     const text = formatPathwayFilters(f)
     expect(text).toBe('surface:ground,gravel;width:2.5;length:1000;by:snow')
     expect(parsePathwayFilters(text ?? '')).toEqual(f)
@@ -78,6 +84,39 @@ describe('pathway filters', () => {
     expect(f.by).toBe('lit')
     expect(parsePathwayFilters('by:surface', winter).by).toBe('snow')
     expect(formatPathwayFilters({ ...f, picks: { ...f.picks, width: ['2.5'] } }, winter)).toBe('snow:yes;lit:no;by:lit')
+  })
+
+  it('leaves unpaved pathways and sidewalks out of the winter layer until their boxes are ticked', () => {
+    const winter = PATHWAY_VIEWS.winter
+    const off = defaultPathwayFilters(winter)
+    const on = parsePathwayFilters('with:unpaved,sidewalks,roads', winter)
+    expect(on.extras).toEqual(['sidewalks', 'unpaved'])
+    expect(formatPathwayFilters(on, winter)).toBe('with:sidewalks,unpaved')
+    expect(parsePathwayFilters(formatPathwayFilters(on, winter) ?? '', winter)).toEqual(on)
+    const unpavedOut = '["!",["has","unpaved"]]'
+    expect(JSON.stringify(pathwayFilter(off, winter))).toContain(unpavedOut)
+    expect(JSON.stringify(pathwayFilter(on, winter))).not.toContain(unpavedOut)
+    // The pathways layer has no boxes: unpaved ones always, sidewalks never.
+    expect(parsePathwayFilters('with:sidewalks').extras).toEqual([])
+    expect(JSON.stringify(pathwayFilter(DEFAULT_PATHWAY_FILTERS))).not.toContain(unpavedOut)
+
+    const km: PathwayTotals = {
+      sets: [...totals.sets, 'extra'],
+      rows: [
+        ['path', 'asphalt', '2.5', 'yes', 'good', 'yes', '500', '-', 10],
+        ['path', 'gravel', '2.5', 'no', 'good', 'no', '500', 'unpaved', 20],
+        ['-', '-', '-', 'yes', '-', 'yes', '0', 'sidewalks', 300],
+      ],
+    }
+    expect(pathwayShownKm(km, off, winter)).toBe(10)
+    expect(pathwayShownKm(km, on, winter)).toBe(330)
+    expect(Object.fromEntries(pathwayKm(km, { ...off, extras: ['sidewalks'] }, 'snow', winter).shown)).toEqual({
+      yes: 310,
+    })
+    expect(pathwayShownKm(km, { ...DEFAULT_PATHWAY_FILTERS, minLength: 0 })).toBe(30)
+    // Each box says its km under the picks, ticked or not.
+    expect(extraKm(km, off, 'sidewalks')).toBe(300)
+    expect(extraKm(km, { ...off, picks: { snow: ['no'] } }, 'sidewalks')).toBe(0)
   })
 
   it('bands widths as the pipeline does', () => {

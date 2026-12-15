@@ -18,6 +18,11 @@ describe('wayProps', () => {
     expect(props?.bikeway).toBeUndefined()
   })
 
+  it('keeps the lamps along a sidewalk', () => {
+    const props = wayProps({ highway: 'footway', footway: 'sidewalk', winter_service: 'no' }, { lit_band: 'yes' })
+    expect(props).toMatchObject({ sidewalk: true, winter: 'no', lit_band: 'yes' })
+  })
+
   it('is null for a way the tiles leave out', () => {
     expect(wayProps({ highway: 'motorway' }, {})).toBeNull()
   })

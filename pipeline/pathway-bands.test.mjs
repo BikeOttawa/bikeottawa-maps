@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  extraBand,
   lengthBand,
   pathTypeBand,
   pathwayBands,
@@ -48,6 +49,12 @@ test("puts an island's length on the slider's step below it", () => {
   assert.equal(lengthBand(25000), 10000)
 })
 
+test('tells the winter layer its extras', () => {
+  assert.equal(extraBand({ sidewalk: true }), 'sidewalks')
+  assert.equal(extraBand({ pathway: true, unpaved: true }), 'unpaved')
+  assert.equal(extraBand({ pathway: true }), '-')
+})
+
 test('adds up km by every combination of bands and length', () => {
   const totals = pathwayTotals()
   const path = {
@@ -59,11 +66,16 @@ test('adds up km by every combination of bands and length', () => {
   }
   totals.add(path, 1200)
   totals.add({ ...pathwayBands({ highway: 'cycleway' }), island_m: 50 }, 300)
+  totals.add({ ...path, surface_group: 'gravel', unpaved: true }, 400)
+  // Sidewalks count only by the winter layer's sets.
+  totals.add({ sidewalk: true, winter: 'yes', lit_band: 'no' }, 2500)
   assert.deepEqual(totals.toJSON(), {
-    sets: ['type', 'surface', 'width', 'snow', 'smoothness', 'lit', 'length'],
+    sets: ['type', 'surface', 'width', 'snow', 'smoothness', 'lit', 'length', 'extra'],
     rows: [
-      ['path', 'asphalt', '1.5', 'yes', 'unknown', 'yes', '500', 1.2],
-      ['cycleway', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown', '0', 0.3],
+      ['path', 'asphalt', '1.5', 'yes', 'unknown', 'yes', '500', '-', 1.2],
+      ['cycleway', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown', '0', '-', 0.3],
+      ['path', 'gravel', '1.5', 'yes', 'unknown', 'yes', '500', 'unpaved', 0.4],
+      ['-', '-', '-', 'yes', '-', 'no', '0', 'sidewalks', 2.5],
     ],
   })
 })

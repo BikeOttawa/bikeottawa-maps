@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { type MessageKey, useI18n } from '../i18n'
-import { type BasemapId, pathwaySetColors } from '../layers'
+import { type BasemapId, pathwaySetColors, winterExtraColors } from '../layers'
 import {
   colorBy,
+  extraKm,
   formatLength,
   LENGTH_STEPS,
   PATHWAY_GROUPS,
@@ -13,7 +14,7 @@ import {
   pathwayKm,
   pathwayShownKm,
 } from '../pathways'
-import { GroupRow, OTHER } from './GroupBars'
+import { GroupRow, OTHER, toggled } from './GroupBars'
 import { LegendNote } from './LegendNote'
 
 interface Props {
@@ -39,8 +40,10 @@ export function labelKey(set: PathwaySet, group: string): MessageKey {
  * Which pathways the layer shows, as the other layers' filters: by surface,
  * type, width, snow clearing, smoothness and lighting (the winter layer: snow
  * clearing and lighting), each a bar of km; and how much pathway they must
- * join up with, but on the winter layer, which shows them all. The open row colours the map, in the colours of its bars, so
- * it is the map's key too.
+ * join up with, but on the winter layer, which shows them all and has boxes
+ * for the sidewalks and the unpaved pathways instead. The open row colours the
+ * map, in the colours of its bars, so it is the map's key too; the boxes are
+ * the key to theirs while snow clearing colours it.
  */
 export function PathwayLegend({ view, filters, onChange, totals, basemap }: Props) {
   const { t, lang } = useI18n()
@@ -48,7 +51,7 @@ export function PathwayLegend({ view, filters, onChange, totals, basemap }: Prop
   const colors = pathwaySetColors(basemap, view)
   const km = (n: number) => `${Math.round(n).toLocaleString(locale)} km`
   const counts = useMemo(
-    () => (totals ? Object.fromEntries(view.sets.map((set) => [set, pathwayKm(totals, filters, set)])) : null),
+    () => (totals ? Object.fromEntries(view.sets.map((set) => [set, pathwayKm(totals, filters, set, view)])) : null),
     [totals, filters, view],
   )
   const picks = filters.picks
@@ -89,6 +92,25 @@ export function PathwayLegend({ view, filters, onChange, totals, basemap }: Prop
           ))}
         </ul>
       )}
+      {view.extras && (
+        <fieldset className="pathway-extras">
+          <legend>{t('winter.extras')}</legend>
+          {view.extras.map((extra) => (
+            <label key={extra} className="check">
+              <input
+                type="checkbox"
+                checked={filters.extras.includes(extra)}
+                onChange={() => onChange({ ...filters, extras: toggled(filters.extras, extra) })}
+              />
+              {colorBy(filters, view) === 'snow' && (
+                <span className="swatch line" style={{ background: winterExtraColors(basemap)[extra] }} />
+              )}
+              {t(`winter.extra.${extra}`)}
+              {totals && <span className="share">{km(extraKm(totals, filters, extra))}</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {!view.allLengths && (
         <label className="collision-min">
           <span>
@@ -110,7 +132,9 @@ export function PathwayLegend({ view, filters, onChange, totals, basemap }: Prop
         </label>
       )}
       {totals && (
-        <p className="collision-total">{t('comfort.shown').replace('{km}', km(pathwayShownKm(totals, filters)))}</p>
+        <p className="collision-total">
+          {t('comfort.shown').replace('{km}', km(pathwayShownKm(totals, filters, view)))}
+        </p>
       )}
       {totals && (
         <LegendNote>

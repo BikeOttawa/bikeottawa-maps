@@ -11,7 +11,7 @@ import {
   pathwayColors,
   pathwaySetColors,
   WIDTH_COLORS,
-  WINTER_COLORS,
+  winterColor,
 } from '../layers'
 import type { Selected } from '../map/style'
 import { formatLength, type KnownSurfaceId, widthBand } from '../pathways'
@@ -145,8 +145,8 @@ export function FeatureCard({ selected, onClose, onRouteHere, onSaved }: Props) 
       })
     }
     if (props.kind === 'path' && props.winter !== undefined) {
-      const winter = String(props.winter) as keyof typeof WINTER_COLORS
-      facts.push({ label: t('fact.winter'), value: t(`winter.${winter}`), color: WINTER_COLORS[winter] })
+      const value = t(`winter.${props.winter}` as MessageKey)
+      facts.push({ label: t('fact.winter'), value, color: winterColor(props) })
     }
   } else if (props.kind === 'station') {
     if (props.construction === 'yes') {
