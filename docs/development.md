@@ -21,6 +21,7 @@ Built into `web/public/tiles`, not committed. The app loads only what the curren
 | ---------------------- | -------------------------------------------------------- |
 | `basemap.pmtiles`      | Protomaps basemap (`npm run basemap`)                    |
 | `overlays.pmtiles`     | Streets and paths: Comfort, Pathways, Winter, bike lanes |
+| `sidewalks.pmtiles`    | Sidewalks, for Winter                                    |
 | `places.pmtiles`       | Places                                                   |
 | `places/<kind>.json`   | Each kind of place as `[lon, lat, …]`, for merging       |
 | `night.pmtiles`        | Lit ways and street lamps                                |

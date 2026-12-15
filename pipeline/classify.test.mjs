@@ -92,6 +92,34 @@ test('unpaved pathways count as unplowed unless tagged otherwise', () => {
   assert.equal(classifyWay({ highway: 'path', surface: 'wood' }).props.winter, 'unknown')
 })
 
+test('unpaved pathways are marked, for the winter layer to leave out', () => {
+  assert.equal(classifyWay({ highway: 'cycleway', surface: 'fine_gravel' }).props.unpaved, true)
+  assert.equal(classifyWay({ highway: 'path', surface: 'grass', winter_service: 'yes' }).props.unpaved, true)
+  assert.equal('unpaved' in classifyWay({ highway: 'path', surface: 'wood' }).props, false)
+  assert.equal('unpaved' in classifyWay({ highway: 'path' }).props, false)
+  // Streets are no pathways.
+  assert.equal('unpaved' in classifyWay({ highway: 'residential', surface: 'gravel' }).props, false)
+})
+
+test('sidewalks count as plowed unless tagged otherwise, those bikes may use too', () => {
+  const sidewalk = { highway: 'footway', footway: 'sidewalk' }
+  assert.deepEqual(classifyWay({ ...sidewalk, surface: 'concrete' }).props, {
+    lts: 0,
+    kind: 'path',
+    highway: 'footway',
+    footway: 'sidewalk',
+    surface: 'concrete',
+    sidewalk: true,
+    winter: 'yes',
+  })
+  assert.equal(classifyWay({ ...sidewalk, bicycle: 'no' }).props.sidewalk, true)
+  assert.equal(classifyWay({ ...sidewalk, winter_service: 'no' }).props.winter, 'no')
+  assert.equal(classifyWay({ ...sidewalk, access: 'private' }), null)
+  // One bikes may use is a pathway, drawn with those.
+  const shared = classifyWay({ ...sidewalk, bicycle: 'yes' }).props
+  assert.deepEqual([shared.pathway, shared.winter, 'sidewalk' in shared], [true, 'yes', false])
+})
+
 test('indoor walkways have no winter status', () => {
   assert.equal('winter' in classifyWay({ highway: 'footway', indoor: 'yes' }).props, false)
   assert.equal('winter' in classifyWay({ highway: 'footway', indoor: 'yes', winter_service: 'no' }).props, false)
@@ -120,10 +148,9 @@ test('bikeways are kept by their tags, even where the stress model rates them cl
   assert.equal(minzoom, 10)
 })
 
-test('ways closed to bikes are dropped, off-street paths too', () => {
+test('ways closed to bikes are dropped, off-street paths too, but for sidewalks', () => {
   assert.equal(classifyWay({ highway: 'motorway' }), null)
   assert.equal(classifyWay({ highway: 'residential', bicycle: 'no' }), null)
-  assert.equal(classifyWay({ highway: 'footway', footway: 'sidewalk' }), null)
   assert.equal(classifyWay({ highway: 'steps' }), null)
   assert.equal(classifyWay({ building: 'yes' }), null)
   assert.equal(classifyWay({ highway: 'footway', bicycle: 'no' }), null)

@@ -2318,6 +2318,30 @@ a {
   box-shadow: 0 1px 3px rgb(22 36 43 / 35%);
 }
 
+/* What the winter layer adds when asked: a box each, in its colour on the map, and its km. */
+.pathway-extras {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.pathway-extras legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.pathway-extras .swatch.line {
+  width: 14px;
+}
+
+.pathway-extras .share {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .pathway-note {
   font-size: 12px;
   color: var(--muted);

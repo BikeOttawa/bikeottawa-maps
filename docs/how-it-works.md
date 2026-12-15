@@ -27,7 +27,9 @@ Collisions, Thefts and Projects come from the city's own data, not OSM. So do th
 
 ### Winter
 
-- The same pathways, all of them (no length slider), with only the snow clearing and lighting filters, coloured by snow clearing at first. Not tagged is grey, drawn under the rest. Its filters are its own, `winter=` in the URL (`PATHWAY_VIEWS` in `web/src/pathways.ts`).
+- The same pathways, all of them (no length slider), with only the snow clearing and lighting filters, coloured by snow clearing at first. Not tagged is grey, drawn under the rest. Unpaved pathways count as not plowed and sidewalks as plowed, unless `winter_service` says otherwise. Its filters are its own, `winter=` in the URL (`PATHWAY_VIEWS` in `web/src/pathways.ts`).
+- Two boxes, off at first (`with:sidewalks,unpaved` in the URL), add the sidewalks, light blue, and the unpaved pathways, dark orange. Left out, unpaved pathways are left out of the bike lanes too. Sidewalks bikes may use are pathways, so always shown.
+- Sidewalks (`footway=sidewalk`) are in tiles of their own, loaded only while their box is ticked.
 - Bike lanes and roadwork start on each time it is picked, whatever is remembered (`LAYER_OVERLAYS` in `web/src/App.tsx`).
 - Links to the old site's winter map open it.
 

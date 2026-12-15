@@ -27,7 +27,10 @@ const en = {
   'layer.winter': 'Winter',
   'layer.winter.desc': 'Which pathways get plowed, and which are lit',
   'winter.hint':
-    'The open row colours the map. Tap a line to show only those paths; the thin mark is how it stands before anything else is picked. Grey: not tagged; tap a path to add it in OSM.',
+    'The open row colours the map. Tap a line to show only those paths; the thin mark is how it stands before anything else is picked. Grey: not tagged; tap a path to add it in OSM. Unless tagged, sidewalks count as plowed and unpaved pathways as not plowed.',
+  'winter.extras': 'Also show',
+  'winter.extra.sidewalks': 'Sidewalks',
+  'winter.extra.unpaved': 'Unpaved pathways',
   'pathways.filters': 'Filter the pathways',
   'pathways.surface': 'Surface',
   'pathways.surface.asphalt': 'Asphalt',
@@ -760,7 +763,10 @@ const fr: Record<keyof typeof en, string> = {
   'layer.winter': 'Hiver',
   'layer.winter.desc': 'Les sentiers déneigés et éclairés',
   'winter.hint':
-    'La rangée ouverte colore la carte. Touchez une ligne pour ne montrer que ces sentiers; le trait fin\u00a0: où elle en est avant tout autre choix. En gris\u00a0: non indiqué; touchez un sentier pour l’ajouter dans OSM.',
+    'La rangée ouverte colore la carte. Touchez une ligne pour ne montrer que ces sentiers; le trait fin\u00a0: où elle en est avant tout autre choix. En gris\u00a0: non indiqué; touchez un sentier pour l’ajouter dans OSM. Sauf indication contraire, les trottoirs sont comptés comme déneigés et les sentiers non revêtus comme non déneigés.',
+  'winter.extras': 'Afficher aussi',
+  'winter.extra.sidewalks': 'Trottoirs',
+  'winter.extra.unpaved': 'Sentiers non revêtus',
   'pathways.filters': 'Filtrer les sentiers',
   'pathways.surface': 'Revêtement',
   'pathways.surface.asphalt': 'Asphalte',

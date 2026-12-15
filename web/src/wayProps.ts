@@ -19,7 +19,7 @@ export function wayProps(tags: Record<string, string>, tile: Record<string, unkn
   for (const key of Object.keys(props)) if (key.startsWith('bikeway')) delete props[key]
   for (const [key, value] of Object.entries(tile)) if (key.startsWith('bikeway') && isProp(value)) props[key] = value
   const lts = Number(props.lts)
-  if (lts > 0 || props.pathway) {
+  if (lts > 0 || props.pathway || props.sidewalk) {
     const tiled = typeof tile.lit_band === 'string' ? tile.lit_band : 'unknown'
     props.lit_band = tags.lit === undefined ? tiled : tags.lit === 'no' ? 'no' : 'yes'
   }

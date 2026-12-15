@@ -1,7 +1,7 @@
 import type { FeatureCollection } from 'geojson'
 import { describe, expect, it } from 'vitest'
-import { BASEMAP_IDS, LAYER_IDS, LTS_COLORS, OTHER } from '../layers'
-import { DEFAULT_PATHWAY_FILTERS } from '../pathways'
+import { BASEMAP_IDS, LAYER_IDS, LTS_COLORS, OTHER, winterExtraColors } from '../layers'
+import { DEFAULT_PATHWAY_FILTERS, defaultPathwayFilters, PATHWAY_VIEWS } from '../pathways'
 import { PLACE_KINDS } from '../places'
 import { partLook } from '../route/breakdown'
 import { buildStyle, INTERACTIVE_LAYERS, type StyleState } from './style'
@@ -77,8 +77,9 @@ describe('buildStyle', () => {
 
   it('draws, and so downloads, only the active data layer', () => {
     for (const active of LAYER_IDS) {
-      // A row open, so spots have their pies too.
-      const style = build({ layer: active, collisionsBy: 'weather', theftsBy: 'where' })
+      // A row open, so spots have their pies too; the winter layer's sidewalks asked for.
+      const pathways = { ...DEFAULT_PATHWAY_FILTERS, extras: ['sidewalks' as const] }
+      const style = build({ layer: active, collisionsBy: 'weather', theftsBy: 'where', pathways })
       for (const id of LAYER_IDS) {
         for (const mapLayer of INTERACTIVE_LAYERS[id]) {
           const found = style.layers.find((l) => l.id === mapLayer) as { layout?: { visibility?: string } } | undefined
@@ -162,6 +163,32 @@ describe('buildStyle', () => {
     expect(color('lit')).toContain('["get","lit_band"]')
     expect(color('snow')).toContain(`"unknown","${OTHER}"`)
     expect(JSON.stringify(line('snow').layout['line-sort-key'])).toMatch(/"unknown"\],0,1\]$/)
+  })
+
+  it('draws the sidewalks and unpaved pathways on the winter layer only when ticked, in colours of their own', () => {
+    const off = defaultPathwayFilters(PATHWAY_VIEWS.winter)
+    const winter = (pathways = off, patch: Partial<StyleState> = {}) => build({ layer: 'winter', pathways, ...patch })
+    const color = (style: ReturnType<typeof build>, id: string) =>
+      JSON.stringify((layer(style, id) as { paint?: Record<string, unknown> }).paint?.['line-color'])
+    const colors = winterExtraColors('light')
+
+    expect(winter().sources.sidewalks).toBeUndefined()
+    const on = winter({ ...off, extras: ['sidewalks', 'unpaved'] }, { bikeLanes: true })
+    expect(on.sources.sidewalks).toBeDefined()
+    expect(color(on, 'sidewalks-line')).toContain(colors.sidewalks)
+    expect(color(on, 'pathways-line')).toContain(colors.unpaved)
+    // Under the bike lanes, which they run beside.
+    const ids = on.layers.map((l) => l.id)
+    expect(ids.indexOf('sidewalks-line')).toBeLessThan(ids.findIndex((id) => id.startsWith('bike-lanes')))
+    // By lighting, they take its colours.
+    expect(color(winter({ ...off, by: 'lit', extras: ['sidewalks'] }), 'sidewalks-line')).toContain('lit_band')
+
+    // Unpaved pathways left out are left out of the bike lanes too.
+    const lanes = (style: ReturnType<typeof build>) =>
+      JSON.stringify(style.layers.filter((l) => l.id.startsWith('bike-lanes')))
+    expect(lanes(winter(off, { bikeLanes: true }))).toContain('["!",["has","unpaved"]]')
+    expect(lanes(on)).not.toContain('"unpaved"')
+    expect(lanes(build({ layer: 'places', bikeLanes: true }))).not.toContain('"unpaved"')
   })
 
   it('draws a way edited here with its edit, not its tile, until the tiles have it', () => {

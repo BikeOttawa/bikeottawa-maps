@@ -162,6 +162,11 @@ export function isPathway(tags) {
   return tags.highway === 'footway' && LET_IN.has(tags.bicycle)
 }
 
+/** Sidewalks: the winter layer shows those that are not pathways too. */
+export function isSidewalk(tags) {
+  return PATH_HIGHWAYS.has(tags.highway) && tags.footway === 'sidewalk'
+}
+
 const SURFACE_GROUP_OF = new Map(
   Object.entries(SURFACE_GROUPS).flatMap(([group, values]) => values.map((value) => [value, group])),
 )
@@ -179,6 +184,7 @@ export function pathwayProps(tags) {
   const props = { pathway: true }
   const surface = pathwaySurface(tags.surface)
   if (surface) props.surface_group = surface
+  if (UNPAVED_SURFACES.has(tags.surface)) props.unpaved = true
   const width = metres(tags['cycleway:width']) ?? metres(tags.width)
   if (width) props.width_m = width
   return props
@@ -204,19 +210,23 @@ export function classifyWay(tags) {
   // The bike lanes overlay goes by the tags alone, whatever the stress model says.
   const bikeway = bikewayProps(tags)
   const pathway = isPathway(tags)
-  // Ways closed to bikes are dropped, unless they carry a bikeway or are a pathway.
-  if (lts === 0 && !bikeway.bikeway && !pathway) return null
+  // Ways closed to bikes are dropped, unless they carry a bikeway or are a pathway;
+  // sidewalks are kept for the winter layer.
+  const sidewalk = lts === 0 && !bikeway.bikeway && !pathway
+  if (sidewalk && !isSidewalk(tags)) return null
 
   const props = { lts, kind: isPath ? 'path' : 'street', highway }
   pick(tags, ['name', 'service', 'footway', 'surface', 'smoothness', 'width', 'lit', 'maxspeed', 'lanes'], props)
   Object.assign(props, bikeway)
   if (pathway) Object.assign(props, pathwayProps(tags))
+  if (sidewalk) props.sidewalk = true
   // Indoor walkways have no snow to plow, so they carry no winter status.
   const isIndoor = tags.indoor !== undefined && tags.indoor !== 'no'
   if (isPath && !isIndoor) {
-    // Without a tag saying otherwise, unpaved paths are taken to be left unplowed.
+    // Without a tag saying otherwise, sidewalks are taken to be plowed and unpaved paths not.
     const ws = tags.winter_service
-    props.winter = ws === 'yes' || ws === 'no' ? ws : UNPAVED_SURFACES.has(tags.surface) ? 'no' : 'unknown'
+    const untagged = isSidewalk(tags) ? 'yes' : UNPAVED_SURFACES.has(tags.surface) ? 'no' : 'unknown'
+    props.winter = ws === 'yes' || ws === 'no' ? ws : untagged
   }
 
   let minzoom = 13

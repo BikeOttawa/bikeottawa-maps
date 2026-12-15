@@ -17,8 +17,16 @@ import {
   LTS_COLORS,
   pathwaySetColors,
   reachRamp,
+  winterExtraColors,
 } from '../layers'
-import { colorBy, isPathwayView, PATHWAY_GROUPS, PATHWAY_VIEWS, type PathwayFilters } from '../pathways'
+import {
+  colorBy,
+  isPathwayView,
+  PATHWAY_GROUPS,
+  PATHWAY_VIEWS,
+  type PathwayExtra,
+  type PathwayFilters,
+} from '../pathways'
 import type { PlaceKind } from '../places'
 import { distanceByPart, partLook, ROUTE_PARTS, type RouteView } from '../route/breakdown'
 import type { Route } from '../route/brouter'
@@ -80,10 +88,18 @@ export function LayerPeek({
     const colors = pathwaySetColors(basemap, PATHWAY_VIEWS[layer])[by]
     const all: readonly string[] = PATHWAY_GROUPS[by]
     const groups = by === 'surface' ? PAVED_TO_GROUND : all.filter((group) => group !== 'unknown')
+    // The winter layer's extras, when ticked: plowed sidewalks at one end, unplowed unpaved pathways at the other.
+    const extra = winterExtraColors(basemap)
+    const ticked = (id: PathwayExtra) => by === 'snow' && pathwayFilters.extras.includes(id)
+    const parts = [
+      ...(ticked('sidewalks') ? [extra.sidewalks] : []),
+      ...groups.map((group) => colors[group]),
+      ...(ticked('unpaved') ? [extra.unpaved] : []),
+    ]
     return (
       <>
         <span>{t(labelKey(by, groups[0]))}</span>
-        <Bar parts={groups.map((group) => [colors[group], 1])} />
+        <Bar parts={parts.map((color) => [color, 1])} />
         <span>{t(labelKey(by, groups[groups.length - 1]))}</span>
         {all.includes('unknown') && (
           <span className="peek-item">

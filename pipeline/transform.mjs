@@ -1,6 +1,6 @@
 // Reads `osmium export` output (one GeoJSON feature per line) and writes
-// ways, places, lamps, lit (lit ways, for the street lights overlay) and routes
-// (ways on signed bike routes) .geojsonseq files ready for tippecanoe, routes.json,
+// ways, sidewalks, places, lamps, lit (lit ways, for the street lights overlay) and
+// routes (ways on signed bike routes) .geojsonseq files ready for tippecanoe, routes.json,
 // and comfort.json and pathways.json, the km of every combination of their bands.
 // Usage: node pipeline/transform.mjs <input.geojsonseq> <output-dir> [transit.opl] [routes.opl]
 
@@ -39,11 +39,12 @@ const bikeRoutes = routeIndex(routesOpl ? readFileSync(routesOpl, 'utf8').split(
 const ROUTE_MINZOOM = 9
 
 const ways = createWriteStream(path.join(outDir, 'ways.geojsonseq'))
+const sidewalks = createWriteStream(path.join(outDir, 'sidewalks.geojsonseq'))
 const places = createWriteStream(path.join(outDir, 'places.geojsonseq'))
 const lamps = createWriteStream(path.join(outDir, 'lamps.geojsonseq'))
 const lit = createWriteStream(path.join(outDir, 'lit.geojsonseq'))
 const routeWays = createWriteStream(path.join(outDir, 'routes.geojsonseq'))
-const counts = { ways: 0, lit: 0, places: 0, lamps: 0, routeWays: 0, byLts: [0, 0, 0, 0, 0] }
+const counts = { ways: 0, sidewalks: 0, lit: 0, places: 0, lamps: 0, routeWays: 0, byLts: [0, 0, 0, 0, 0] }
 /** Metres of each way on a route, within the map area. */
 const routeWayLength = new Map()
 const comfort = comfortTotals()
@@ -62,6 +63,12 @@ function metres(coords) {
 async function write(stream, feature) {
   if (!stream.write(`${JSON.stringify(feature)}\n`)) await once(stream, 'drain')
 }
+
+/** Not lit only when tagged so; without a tag or lamps, unknown. */
+const litBand = (tags, isLitWay) => (isLitWay ? 'yes' : tags.lit === 'no' ? 'no' : 'unknown')
+
+/** Sidewalks show from as far out as the pathways do. */
+const SIDEWALKS_MINZOOM = 10
 
 /** Further out than this the street lights show as lit streets, not single lamps. */
 const LAMPS_MINZOOM = 12
@@ -125,6 +132,20 @@ for await (const line of lines()) {
     }
     const way = classifyWay(tags)
     if (!way) continue
+    // Sidewalks go to a file of their own, loaded only when the winter layer shows them.
+    if (way.props.sidewalk) {
+      counts.sidewalks++
+      way.props.lit_band = litBand(tags, isLit(tags, litShare(feature.geometry.coordinates)))
+      pathwayKm.add(way.props, metres(feature.geometry.coordinates))
+      await write(sidewalks, {
+        type: 'Feature',
+        id,
+        tippecanoe: { minzoom: SIDEWALKS_MINZOOM },
+        properties: way.props,
+        geometry: feature.geometry,
+      })
+      continue
+    }
     // A street's track that is also mapped on its own is drawn once, as that way.
     if (way.props.kind === 'street' && way.props.bikeway === 'dedicated' && hasSidepath(feature.geometry.coordinates)) {
       for (const key of Object.keys(way.props)) if (key.startsWith('bikeway')) delete way.props[key]
@@ -133,12 +154,9 @@ for await (const line of lines()) {
     counts.ways++
     counts.byLts[way.props.lts]++
     // Lit by its tag, or by the street lamps along it: for the lights overlay
-    // and the comfort and pathways filters. Not lit only when tagged so; without
-    // a tag or lamps, unknown.
+    // and the comfort and pathways filters.
     const isLitWay = isLit(tags, litShare(feature.geometry.coordinates))
-    if (way.props.lts > 0 || way.props.pathway) {
-      way.props.lit_band = isLitWay ? 'yes' : tags.lit === 'no' ? 'no' : 'unknown'
-    }
+    if (way.props.lts > 0 || way.props.pathway) way.props.lit_band = litBand(tags, isLitWay)
     // The comfort layer's filters: its bands, and their km for the legend.
     if (way.props.lts > 0) {
       Object.assign(way.props, comfortBands(way.props, tags))
@@ -187,11 +205,12 @@ for await (const line of lines()) {
 }
 
 ways.end()
+sidewalks.end()
 places.end()
 lamps.end()
 lit.end()
 routeWays.end()
-await Promise.all([ways, places, lamps, lit, routeWays].map((stream) => once(stream, 'finish')))
+await Promise.all([ways, sidewalks, places, lamps, lit, routeWays].map((stream) => once(stream, 'finish')))
 
 // The routes with any length in the map area, and the routes those are part of,
 // each with its length here: that of every way on it or on a route within it.
@@ -220,5 +239,5 @@ writeFileSync(path.join(outDir, 'comfort.json'), JSON.stringify(comfort))
 writeFileSync(path.join(outDir, 'pathways.json'), JSON.stringify(pathwayKm))
 const byLevel = ROUTE_LEVELS.map((level) => Object.values(routesOut).filter((r) => r.level === level).length)
 console.log(
-  `ways: ${counts.ways} (LTS 1-4: ${counts.byLts.slice(1).join(', ')}; paths closed to bikes: ${counts.byLts[0]}; lit: ${counts.lit}), places: ${counts.places}, street lamps: ${counts.lamps}, routes: ${Object.keys(routesOut).length} (national, regional, local, mtb: ${byLevel.join(', ')}) over ${counts.routeWays} ways`,
+  `ways: ${counts.ways} (LTS 1-4: ${counts.byLts.slice(1).join(', ')}; paths closed to bikes: ${counts.byLts[0]}; lit: ${counts.lit}), sidewalks: ${counts.sidewalks}, places: ${counts.places}, street lamps: ${counts.lamps}, routes: ${Object.keys(routesOut).length} (national, regional, local, mtb: ${byLevel.join(', ')}) over ${counts.routeWays} ways`,
 )

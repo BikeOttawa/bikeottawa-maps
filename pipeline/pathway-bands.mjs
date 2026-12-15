@@ -57,22 +57,36 @@ export function pathwayBands(props) {
   return { path_type: pathTypeBand(props), width_band: widthBand(props), smooth_band: smoothBand(props) }
 }
 
-/** The sets the legend filters by, then the length band, in the order of each total's key. Lit is set by the transform. */
-export const PATHWAY_SETS = ['type', 'surface', 'width', 'snow', 'smoothness', 'lit', 'length']
+/**
+ * What the winter layer leaves out unless asked: sidewalks, which are on no
+ * other layer, and unpaved pathways; `-` for the other pathways.
+ */
+export function extraBand(props) {
+  return props.sidewalk ? 'sidewalks' : props.unpaved ? 'unpaved' : '-'
+}
 
-/** Km of pathway for each combination of bands and island length step. */
+/**
+ * The sets the legend filters by, then the length band and the winter layer's
+ * extras, in the order of each total's key. Lit is set by the transform.
+ */
+export const PATHWAY_SETS = ['type', 'surface', 'width', 'snow', 'smoothness', 'lit', 'length', 'extra']
+
+/** Km of pathway, and of sidewalk, for each combination of bands and island length step. */
 export function pathwayTotals() {
   const metres = new Map()
   return {
     add(props, length) {
+      // Sidewalks have only the winter layer's sets.
+      const own = (band) => (props.sidewalk ? '-' : band)
       const key = [
-        props.path_type,
-        props.surface_group ?? 'unknown',
-        props.width_band,
+        own(props.path_type),
+        own(props.surface_group ?? 'unknown'),
+        own(props.width_band),
         props.winter ?? 'unknown',
-        props.smooth_band,
+        own(props.smooth_band),
         props.lit_band ?? 'unknown',
         lengthBand(props.island_m ?? 0),
+        extraBand(props),
       ].join('|')
       metres.set(key, (metres.get(key) ?? 0) + length)
     },
